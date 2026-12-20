@@ -1,0 +1,6 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Docket.Core/Docket.Core.csproj" />
+    <Project Path="src/Docket/Docket.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,110 @@
+﻿using AsyncNavigation.Abstractions;
+using AsyncNavigation.Core;
+using Avalonia.Controls;
+using Docket.Core;
+using Docket.Navigation.Indicators;
+using Docket.Navigation.Regions;
+using Docket.ViewModels;
+using Docket.Views;
+using Microsoft.Extensions.DependencyInjection;
+using ReactiveUI;
+using ServiceScan.SourceGenerator;
+using Volo.Abp.Autofac;
+using Volo.Abp.Modularity;
+using Volo.Abp.VirtualFileSystem;
+
+namespace Docket;
+
+[DependsOn(typeof(AbpAutofacModule), typeof(DocketCoreModule))]
+public partial class DocketModule : AbpModule
+{
+    public override void PreConfigureServices(ServiceConfigurationContext context)
+    {
+        context.Services.AddConventionalRegistrar(new ViewConventionalRegistrar());
+        context.Services.AddConventionalRegistrar(new ViewModelConventionalRegistrar());
+    }
+
+    public override void ConfigureServices(ServiceConfigurationContext context)
+    {
+        Configure<AbpVirtualFileSystemOptions>(options =>
+        {
+            options.FileSets.AddEmbedded<DocketModule>();
+        });
+
+        context.Services.AddSingleton(MessageBus.Current);
+
+        ConfigureNavigation(context);
+    }
+
+    private static void ConfigureNavigation(ServiceConfigurationContext context)
+    {
+        context
+            .Services.AddNavigationSupport()
+            .RegisterInnerIndicatorProvider<AlderInnerIndicatorProvider>()
+            .RegisterRegionAdapter<AlderTransitioningContentRegionAdapter>();
+        RegisterViews(context.Services);
+    }
+
+    [ScanForTypes(
+        AssignableTo = typeof(IViewFor<>),
+        ExcludeAssignableTo = typeof(Window),
+        Handler = nameof(RegisterViewHandler)
+    )]
+    private static partial void RegisterViews(IServiceCollection services);
+
+    private static readonly Dictionary<
+        Type,
+        Func<IServiceProvider, Type, object>
+    > AwareInterfaceMappings = new()
+    {
+        { typeof(INavigationAware), (sp, vmType) => sp.GetRequiredService(vmType) },
+        { typeof(IDialogAware), (sp, vmType) => sp.GetRequiredService(vmType) },
+    };
+
+    private static void RegisterViewHandler<TView, TViewModel>(IServiceCollection services)
+        where TView : IViewFor<TViewModel>
+        where TViewModel : ViewModel
+    {
+        var viewType = typeof(TView);
+        var viewModelType = typeof(TViewModel);
+        var viewId = viewType.GetViewId().Value;
+
+        services.AddKeyedTransient<IView>(viewId, (sp, _) =>
+        {
+            var view = (IView)sp.GetRequiredService(viewType);
+            view.DataContext = sp.GetRequiredService(viewModelType);
+            return view;
+        });
+
+        RegisterAwareInterfaces(viewId);
+
+        var tracker = services.GetSingletonInstance<IRegistrationTracker>();
+        tracker.Register(RegistryCategory.View, viewId);
+        tracker.Register(RegistryCategory.Navigation, viewId);
+        tracker.Register(RegistryCategory.Dialog, viewId);
+        return;
+
+        void RegisterAwareInterfaces(string name)
+        {
+            var hasMapping = false;
+
+            foreach (var (awareInterface, factory) in AwareInterfaceMappings)
+            {
+                if (!awareInterface.IsAssignableFrom(viewModelType))
+                    continue;
+
+                hasMapping = true;
+                services.AddKeyedTransient(awareInterface, name, (sp, _) =>
+                    factory(sp, viewModelType)
+                );
+            }
+
+            if (!hasMapping)
+            {
+                throw new InvalidOperationException(
+                    $"ViewModel type '{viewModelType.Name}' (for View '{viewType.Name}') must implement at least one of the following interfaces: {string.Join(", ", AwareInterfaceMappings.Keys.Select(t => t.Name))}"
+                );
+            }
+        }
+    }
+}

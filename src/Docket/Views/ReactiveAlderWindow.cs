@@ -1,0 +1,161 @@
+﻿using Alder.Avalonia.Controls;
+using AsyncNavigation.Abstractions;
+using Avalonia;
+using Avalonia.Controls;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using ReactiveUI;
+using ReactiveUI.Avalonia;
+using ReactiveUI.Primitives.Disposables;
+using Volo.Abp.DependencyInjection;
+
+namespace Docket.Views;
+
+/// <summary>A ReactiveUI <see cref="Window"/> that implements <see cref="IViewFor"/>.</summary>
+/// <typeparam name="TViewModel">ViewModel type.</typeparam>
+[System.Diagnostics.DebuggerDisplay("ReactiveWindow: {ViewModel}")]
+public class ReactiveAlderWindow<TViewModel> : ReactiveAlderWindow, IViewFor<TViewModel>
+    where TViewModel : class
+{
+    /// <inheritdoc cref="IViewFor{TViewModel}.ViewModel"/>
+    [DisablePropertyInjection]
+    public TViewModel? ViewModel
+    {
+        get => (TViewModel?)GetValue(ViewModelProperty);
+        set => SetValue(ViewModelProperty, value);
+    }
+
+    /// <inheritdoc/>
+    [DisablePropertyInjection]
+    object? IViewFor.ViewModel
+    {
+        get => ViewModel;
+        set => ViewModel = (TViewModel?)value;
+    }
+
+    /// <inheritdoc/>
+    protected override bool IsValidViewModelValue(object? value) => value is null or TViewModel;
+}
+
+/// <summary>A non-generic ReactiveUI <see cref="AlderWindow"/> base that owns the Avalonia view model property.</summary>
+[System.Diagnostics.DebuggerDisplay("ReactiveWindowBase: {ToString(),nq}")]
+public class ReactiveAlderWindow : AlderWindow, IView, IViewFor
+{
+    /// <summary>Identifies the ViewModel dependency property for a ReactiveWindow.</summary>
+    /// <remarks>This field is used to register and reference the ViewModel property within Avalonia's
+    /// property system. It enables data binding and change notification for the ViewModel associated with the
+    /// window.</remarks>
+    public static readonly StyledProperty<object?> ViewModelProperty = AvaloniaProperty.Register<
+        ReactiveWindowBase,
+        object?
+    >(nameof(IViewFor.ViewModel));
+
+    /// <summary>Holds the view model value filter so the property-changed path allocates nothing.</summary>
+    private readonly Func<object?, bool> _isValidViewModelValue;
+
+    /// <summary>Initializes a new instance of the <see cref="ReactiveWindowBase"/> class.</summary>
+    /// <remarks>This constructor configures the window to participate in activation lifecycle management. If
+    /// the associated view model implements IActivatableViewModel, its activation logic will be invoked when the window
+    /// is activated. This enables coordinated resource management and event handling between the view and its view
+    /// model.</remarks>
+    public ReactiveAlderWindow()
+    {
+        _isValidViewModelValue = IsValidViewModelValue;
+        ForwardActivation(this, ViewModelProperty);
+        this.WhenActivated(BindView);
+    }
+
+    public ITransientCachedServiceProvider LazyServiceProvider { get; init; } = null!;
+
+    protected IServiceProvider ServiceProvider =>
+        LazyServiceProvider.GetRequiredService<IServiceProvider>();
+
+    protected ILoggerFactory LoggerFactory =>
+        LazyServiceProvider.GetRequiredService<ILoggerFactory>();
+
+    protected ILogger Logger =>
+        LazyServiceProvider.GetService<ILogger>(_ =>
+            LoggerFactory.CreateLogger(GetType().FullName!)
+        );
+
+    /// <inheritdoc/>
+    /// <remarks>Implemented explicitly so <c>ReactiveWindow&lt;TViewModel&gt;</c> can expose the only public
+    /// <c>ViewModel</c> property; two public properties of that name and differing types would make ReactiveUI's
+    /// resolution of it by name throw <see cref="System.Reflection.AmbiguousMatchException"/>.</remarks>
+    [DisablePropertyInjection]
+    object? IViewFor.ViewModel
+    {
+        get => GetValue(ViewModelProperty);
+        set => SetValue(ViewModelProperty, value);
+    }
+
+    [DisablePropertyInjection]
+    object? IView.DataContext
+    {
+        get => GetValue(ViewModelProperty);
+        set => SetValue(ViewModelProperty, value);
+    }
+
+    protected virtual void BindView(MultipleDisposable disposables) { }
+
+    /// <inheritdoc/>
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        base.OnPropertyChanged(change);
+
+        Apply(this, change, ViewModelProperty, _isValidViewModelValue);
+    }
+
+    /// <summary>Determines whether the specified value is valid for the view model property.</summary>
+    /// <param name="value">The value to validate.</param>
+    /// <returns><see langword="true"/> when the value can be assigned to <see cref="ViewModelProperty"/>; otherwise, <see langword="false"/>.</returns>
+    protected virtual bool IsValidViewModelValue(object? value) => true;
+
+    /// <summary>Forwards the view's activation to its view model when the view model takes part in activation.</summary>
+    /// <typeparam name="TView">The view type.</typeparam>
+    /// <param name="view">The view to activate with.</param>
+    /// <param name="viewModelProperty">The view's view model property.</param>
+    private static void ForwardActivation<TView>(
+        TView view,
+        StyledProperty<object?> viewModelProperty
+    )
+        where TView : AvaloniaObject, IActivatableView
+    {
+        // The Avalonia property observable tells ReactiveUI when the view model changes.
+        // Without it, ReactiveUI finds the view model by reflection, which trimming can break.
+        _ = view.WhenActivated(view.GetObservable(viewModelProperty));
+    }
+
+    /// <summary>Propagates a change between the view model property and the data context.</summary>
+    /// <param name="view">The view whose property changed.</param>
+    /// <param name="change">The property change to propagate.</param>
+    /// <param name="viewModelProperty">The view's view model property.</param>
+    /// <param name="isValidViewModelValue">
+    /// Decides whether an incoming data context may become the view model. Callers pass a delegate held for the life of
+    /// the view, because this runs for every property change.
+    /// </param>
+    private static void Apply(
+        StyledElement view,
+        AvaloniaPropertyChangedEventArgs change,
+        StyledProperty<object?> viewModelProperty,
+        Func<object?, bool> isValidViewModelValue
+    )
+    {
+        if (
+            change.Property == StyledElement.DataContextProperty
+            && ReferenceEquals(change.OldValue, view.GetValue(viewModelProperty))
+            && isValidViewModelValue(change.NewValue)
+        )
+        {
+            view.SetCurrentValue(viewModelProperty, change.NewValue);
+        }
+        else if (
+            change.Property == viewModelProperty
+            && ReferenceEquals(change.OldValue, view.DataContext)
+        )
+        {
+            view.SetCurrentValue(StyledElement.DataContextProperty, change.NewValue);
+        }
+    }
+}
