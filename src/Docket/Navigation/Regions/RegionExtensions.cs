@@ -75,6 +75,12 @@ public static class RegionExtensions
                     nameof(regionId),
                     $"{regionId} is not registered"
                 );
+
+        public ViewId? GetCurrentViewId(RegionId regionId) =>
+            regionManager.TryGetRegion(regionId.Value, out var region)
+            && region is ICurrentViewProvider currentViewProvider
+                ? currentViewProvider.CurrentViewId
+                : null;
     }
 
     extension(Type type)

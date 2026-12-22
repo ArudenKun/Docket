@@ -1,0 +1,76 @@
+<UserControl
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+  xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+  mc:Ignorable="d"
+  d:DesignWidth="800"
+  d:DesignHeight="450"
+  xmlns:alder="clr-namespace:Alder.Avalonia.Controls;assembly=Alder.Avalonia"
+  xmlns:docket="https://github.com/ArudenKun/Docket"
+  x:DataType="docket:LoginViewModel"
+  x:Class="Docket.Views.LoginView"
+>
+  <Grid>
+    <alder:AlderCard
+      MaxWidth="420"
+      Margin="24"
+      HorizontalAlignment="Center"
+      VerticalAlignment="Center"
+      Title="Sign in"
+      Description="Choose an account type and enter your credentials."
+    >
+      <alder:AlderForm
+        x:Name="LoginForm"
+        SubmitCommand="{CompiledBinding LoginCommand}"
+        IsSubmitting="{CompiledBinding IsBusy}"
+      >
+        <alder:AlderFieldset
+          Legend="Account"
+          Description="Select the account type you want to sign in with."
+        >
+          <StackPanel Spacing="16">
+            <alder:AlderSegment
+              SelectedKey="{CompiledBinding SelectedAuthTypeKey, Mode=TwoWay}"
+              IsEnabled="{CompiledBinding !IsBusy}"
+            >
+              <alder:AlderSegmentItem Key="admin" Content="Admin" />
+              <alder:AlderSegmentItem Key="user" Content="User" />
+            </alder:AlderSegment>
+            <alder:AlderTextField
+              Label="Email"
+              Type="Email"
+              IsRequired="True"
+              IsReadOnly="{CompiledBinding IsBusy}"
+              PlaceholderText="admin@example.com"
+              Text="{CompiledBinding EmailAddress, Mode=TwoWay}"
+            />
+            <alder:AlderTextField
+              Label="Password"
+              Type="Password"
+              IsRequired="True"
+              IsReadOnly="{CompiledBinding IsBusy}"
+              PlaceholderText="Enter your password"
+              Text="{CompiledBinding Password, Mode=TwoWay}"
+            />
+            <alder:AlderAlert
+              Title="Sign in failed"
+              Description="{CompiledBinding LoginError}"
+              Color="Danger"
+              IsVisible="{CompiledBinding HasLoginError}"
+            />
+          </StackPanel>
+          <alder:AlderFieldset.Actions>
+            <alder:AlderButton
+              Content="Sign in"
+              Command="{CompiledBinding #LoginForm.Submit}"
+              IsPending="{CompiledBinding IsBusy}"
+              Variant="Primary"
+              FullWidth="True"
+            />
+          </alder:AlderFieldset.Actions>
+        </alder:AlderFieldset>
+      </alder:AlderForm>
+    </alder:AlderCard>
+  </Grid>
+</UserControl>

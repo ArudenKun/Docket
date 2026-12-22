@@ -1,12 +1,18 @@
 ﻿using AsyncNavigation.Abstractions;
 using AsyncNavigation.Core;
 using Avalonia.Controls;
+using Configuration.Writable;
+using Docket.Authentication;
 using Docket.Core;
 using Docket.Navigation.Indicators;
 using Docket.Navigation.Regions;
+using Docket.Settings;
 using Docket.ViewModels;
 using Docket.Views;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
+using PocketBaseSharp;
 using ReactiveUI;
 using ServiceScan.SourceGenerator;
 using Volo.Abp.Autofac;
@@ -22,6 +28,14 @@ public partial class DocketModule : AbpModule
     {
         context.Services.AddConventionalRegistrar(new ViewConventionalRegistrar());
         context.Services.AddConventionalRegistrar(new ViewModelConventionalRegistrar());
+
+        //var appPaths = context.Services.GetSingletonInstance<AppPaths>();
+        context.Services.AddWritableOptions<ApiSettings>(options =>
+        {
+            options.SectionName = "Api";
+            options.UseDataAnnotationsValidation = true;
+            options.UseExecutableDirectory().AddFilePath("appsettings.json");
+        });
     }
 
     public override void ConfigureServices(ServiceConfigurationContext context)
@@ -30,6 +44,18 @@ public partial class DocketModule : AbpModule
         {
             options.FileSets.AddEmbedded<DocketModule>();
         });
+
+        context.Services.AddSingleton(sp => new PocketBase(
+            sp.GetRequiredService<IOptions<ApiSettings>>().Value.Url
+        ));
+
+        context.Services.AddSingleton(TimeProvider.System);
+        context.Services.AddSingleton<UserActivityMonitor>();
+        context.Services.AddSingleton<AuthNavigationService>();
+        context.Services.AddSingleton<AuthSessionMonitor>();
+        context.Services.AddSingleton<IHostedService>(sp =>
+            sp.GetRequiredService<AuthSessionMonitor>()
+        );
 
         context.Services.AddSingleton(MessageBus.Current);
 
@@ -43,6 +69,7 @@ public partial class DocketModule : AbpModule
             .RegisterInnerIndicatorProvider<AlderInnerIndicatorProvider>()
             .RegisterRegionAdapter<AlderTransitioningContentRegionAdapter>();
         RegisterViews(context.Services);
+        RegisterNavigationInterceptors(context.Services);
     }
 
     [ScanForTypes(
@@ -107,4 +134,10 @@ public partial class DocketModule : AbpModule
             }
         }
     }
+
+    [GenerateServiceRegistrations(
+        AssignableTo = typeof(INavigationInterceptor),
+        Lifetime = ServiceLifetime.Singleton
+    )]
+    private static partial void RegisterNavigationInterceptors(IServiceCollection services);
 }

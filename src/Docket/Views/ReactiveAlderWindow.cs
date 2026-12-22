@@ -62,7 +62,7 @@ public class ReactiveAlderWindow : AlderWindow, IView, IViewFor
     {
         _isValidViewModelValue = IsValidViewModelValue;
         ForwardActivation(this, ViewModelProperty);
-        this.WhenActivated(BindView);
+        this.WhenActivated(Bind);
     }
 
     public ITransientCachedServiceProvider LazyServiceProvider { get; init; } = null!;
@@ -96,7 +96,7 @@ public class ReactiveAlderWindow : AlderWindow, IView, IViewFor
         set => SetValue(ViewModelProperty, value);
     }
 
-    protected virtual void BindView(MultipleDisposable disposables) { }
+    protected virtual void Bind(MultipleDisposable disposables) { }
 
     /// <inheritdoc/>
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)

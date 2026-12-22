@@ -61,7 +61,7 @@ public class DockerUserControl : UserControl, IView, IViewFor, ITransientDepende
     {
         _isValidViewModelValue = IsValidViewModelValue;
         ForwardActivation(this, ViewModelProperty);
-        this.WhenActivated(BindView);
+        this.WhenActivated(Bind);
     }
 
     public ITransientCachedServiceProvider LazyServiceProvider { get; init; } = null!;
@@ -95,7 +95,7 @@ public class DockerUserControl : UserControl, IView, IViewFor, ITransientDepende
         set => SetValue(ViewModelProperty, value);
     }
 
-    protected virtual void BindView(MultipleDisposable disposables) { }
+    protected virtual void Bind(MultipleDisposable disposables) { }
 
     /// <inheritdoc/>
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)

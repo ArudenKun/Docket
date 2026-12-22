@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Docket.ViewModels;
 
-public abstract class NavigationViewModel : ViewModel, INavigationAware
+public abstract class NavigationViewModel : ViewModel, INavigationAware, INavigationGuard
 {
     protected IRegionManager RegionManager =>
         LazyServiceProvider.GetRequiredService<IRegionManager>();
@@ -56,4 +56,10 @@ public abstract class NavigationViewModel : ViewModel, INavigationAware
     }
 
     #endregion
+
+    /// <inheritdoc/>
+    public virtual Task<bool> CanNavigateAsync(
+        NavigationContext context,
+        CancellationToken cancellationToken
+    ) => Task.FromResult(true);
 }

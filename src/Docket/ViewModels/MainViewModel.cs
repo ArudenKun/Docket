@@ -18,7 +18,7 @@ public partial class MainViewModel : NavigationViewModel
         if (Greeting is not { Length: > 5 })
         {
             yield return new ValidationMessage(
-                "Characters must be 6 characters long",
+                "Characters must be 5 characters long",
                 "Docket.Validations.GreetingLength"
             );
         }
@@ -28,7 +28,7 @@ public partial class MainViewModel : NavigationViewModel
     {
         try
         {
-            await Task.Delay(TimeSpan.FromSeconds(2), context.CancellationToken);
+            await Task.Delay(TimeSpan.FromSeconds(1), context.CancellationToken);
         }
         catch (OperationCanceledException e)
         {

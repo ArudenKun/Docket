@@ -20,7 +20,7 @@ public abstract partial class ViewModel
         this.WhenActivated(disposables =>
         {
             AttachValidation(disposables);
-            Activated(disposables);
+            Bind(disposables);
         });
     }
 
@@ -43,7 +43,7 @@ public abstract partial class ViewModel
 
     #endregion
 
-    protected virtual void Activated(MultipleDisposable disposables) { }
+    protected virtual void Bind(MultipleDisposable disposables) { }
 
     protected virtual bool LogException(
         Exception? ex,
