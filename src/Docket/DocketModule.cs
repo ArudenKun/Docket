@@ -6,11 +6,13 @@ using Docket.Authentication;
 using Docket.Core;
 using Docket.Navigation.Indicators;
 using Docket.Navigation.Regions;
+using Docket.Networking;
 using Docket.Settings;
 using Docket.ViewModels;
 using Docket.Views;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using PocketBaseSharp;
 using ReactiveUI;
@@ -45,9 +47,22 @@ public partial class DocketModule : AbpModule
             options.FileSets.AddEmbedded<DocketModule>();
         });
 
-        context.Services.AddSingleton(sp => new PocketBase(
-            sp.GetRequiredService<IOptions<ApiSettings>>().Value.Url
-        ));
+        context.Services.AddSingleton(sp =>
+        {
+            var handler = new PocketBaseHttpHandler(
+                sp.GetRequiredService<ILogger<PocketBaseHttpHandler>>()
+            )
+            {
+                InnerHandler = new HttpClientHandler(),
+            };
+
+            var httpClient = new HttpClient(handler);
+
+            return new PocketBase(
+                sp.GetRequiredService<IOptions<ApiSettings>>().Value.Url,
+                httpClient: httpClient
+            );
+        });
 
         context.Services.AddSingleton(TimeProvider.System);
         context.Services.AddSingleton<UserActivityMonitor>();

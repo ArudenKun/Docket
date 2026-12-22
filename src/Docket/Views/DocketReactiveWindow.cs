@@ -1,19 +1,19 @@
-﻿using AsyncNavigation.Abstractions;
+﻿using Alder.Avalonia.Controls;
+using AsyncNavigation.Abstractions;
 using Avalonia;
 using Avalonia.Controls;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using ReactiveUI;
-using ReactiveUI.Avalonia;
 using ReactiveUI.Primitives.Disposables;
 using Volo.Abp.DependencyInjection;
 
 namespace Docket.Views;
 
-/// <summary>A ReactiveUI <see cref="UserControl"/> that implements <see cref="IViewFor{TViewModel}"/>.</summary>
+/// <summary>A ReactiveUI <see cref="DocketReactiveWindow"/> that implements <see cref="IViewFor"/>.</summary>
 /// <typeparam name="TViewModel">ViewModel type.</typeparam>
-[System.Diagnostics.DebuggerDisplay("ReactiveUserControl: {ViewModel}")]
-public class DockerUserControl<TViewModel> : DockerUserControl, IViewFor<TViewModel>
+[System.Diagnostics.DebuggerDisplay("DocketReactiveWindow: {ViewModel}")]
+public class DocketReactiveWindow<TViewModel> : DocketReactiveWindow, IViewFor<TViewModel>
     where TViewModel : class
 {
     /// <inheritdoc cref="IViewFor{TViewModel}.ViewModel"/>
@@ -36,28 +36,28 @@ public class DockerUserControl<TViewModel> : DockerUserControl, IViewFor<TViewMo
     protected override bool IsValidViewModelValue(object? value) => value is null or TViewModel;
 }
 
-/// <summary>A non-generic ReactiveUI <see cref="UserControl"/> base that owns the Avalonia view model property.</summary>
-[System.Diagnostics.DebuggerDisplay("DockerUserControl: {ToString(),nq}")]
-public class DockerUserControl : UserControl, IView, IViewFor, ITransientDependency
+/// <summary>A non-generic ReactiveUI <see cref="DocketReactiveWindow"/> base that owns the Avalonia view model property.</summary>
+[System.Diagnostics.DebuggerDisplay("DocketReactiveWindow: {ToString(),nq}")]
+public class DocketReactiveWindow : AlderWindow, IView, IViewFor
 {
-    /// <summary>Identifies the ViewModel dependency property for a ReactiveUserControl.</summary>
-    /// <remarks>This property enables data binding of a view model to a ReactiveUserControl instance in
-    /// Avalonia applications. It is typically used to associate a view model with the control for reactive UI
-    /// scenarios.</remarks>
+    /// <summary>Identifies the ViewModel dependency property for a ReactiveWindow.</summary>
+    /// <remarks>This field is used to register and reference the ViewModel property within Avalonia's
+    /// property system. It enables data binding and change notification for the ViewModel associated with the
+    /// window.</remarks>
     public static readonly StyledProperty<object?> ViewModelProperty = AvaloniaProperty.Register<
-        ReactiveUserControlBase,
+        DocketReactiveWindow,
         object?
     >(nameof(IViewFor.ViewModel));
 
     /// <summary>Holds the view model value filter so the property-changed path allocates nothing.</summary>
     private readonly Func<object?, bool> _isValidViewModelValue;
 
-    /// <summary>Initializes a new instance of the <see cref="ReactiveUserControlBase"/> class.</summary>
-    /// <remarks>When the control is activated, this constructor ensures that any activation logic defined in
-    /// the associated ViewModel is also executed, provided the ViewModel implements IActivatableViewModel. This enables
-    /// coordinated activation and deactivation between the view and its ViewModel, which is useful for managing
-    /// resources and subscriptions in reactive UI scenarios.</remarks>
-    public DockerUserControl()
+    /// <summary>Initializes a new instance of the <see cref="DocketReactiveWindow"/> class.</summary>
+    /// <remarks>This constructor configures the window to participate in activation lifecycle management. If
+    /// the associated view model implements IActivatableViewModel, its activation logic will be invoked when the window
+    /// is activated. This enables coordinated resource management and event handling between the view and its view
+    /// model.</remarks>
+    public DocketReactiveWindow()
     {
         _isValidViewModelValue = IsValidViewModelValue;
         ForwardActivation(this, ViewModelProperty);
@@ -78,7 +78,7 @@ public class DockerUserControl : UserControl, IView, IViewFor, ITransientDepende
         );
 
     /// <inheritdoc/>
-    /// <remarks>Implemented explicitly so <c>ReactiveUserControl&lt;TViewModel&gt;</c> can expose the only public
+    /// <remarks>Implemented explicitly so <c>ReactiveWindow&lt;TViewModel&gt;</c> can expose the only public
     /// <c>ViewModel</c> property; two public properties of that name and differing types would make ReactiveUI's
     /// resolution of it by name throw <see cref="System.Reflection.AmbiguousMatchException"/>.</remarks>
     [DisablePropertyInjection]

@@ -437,8 +437,7 @@ public sealed class AuthSessionMonitor : IHostedService, IDisposable
         foreach (var error in result.Errors)
         {
             if (
-                error.Metadata.TryGetValue("Statuscode", out var statusValue)
-                && TryGetStatusCode(statusValue, out var statusCode)
+                PocketBaseErrorHelper.TryGetStatusCode(error, out var statusCode)
                 && statusCode is 401 or 403 or 404
             )
             {
@@ -447,25 +446,6 @@ public sealed class AuthSessionMonitor : IHostedService, IDisposable
         }
 
         return false;
-    }
-
-    private static bool TryGetStatusCode(object? value, out int statusCode)
-    {
-        switch (value)
-        {
-            case int intValue:
-                statusCode = intValue;
-                return true;
-            case long longValue when longValue is >= int.MinValue and <= int.MaxValue:
-                statusCode = (int)longValue;
-                return true;
-            case string stringValue when int.TryParse(stringValue, out var parsed):
-                statusCode = parsed;
-                return true;
-            default:
-                statusCode = 0;
-                return false;
-        }
     }
 
     private readonly record struct SessionSnapshot(

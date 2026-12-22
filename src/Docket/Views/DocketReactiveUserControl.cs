@@ -1,20 +1,18 @@
-﻿using Alder.Avalonia.Controls;
-using AsyncNavigation.Abstractions;
+﻿using AsyncNavigation.Abstractions;
 using Avalonia;
 using Avalonia.Controls;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using ReactiveUI;
-using ReactiveUI.Avalonia;
 using ReactiveUI.Primitives.Disposables;
 using Volo.Abp.DependencyInjection;
 
 namespace Docket.Views;
 
-/// <summary>A ReactiveUI <see cref="Window"/> that implements <see cref="IViewFor"/>.</summary>
+/// <summary>A ReactiveUI <see cref="DocketReactiveUserControl"/> that implements <see cref="IViewFor{TViewModel}"/>.</summary>
 /// <typeparam name="TViewModel">ViewModel type.</typeparam>
-[System.Diagnostics.DebuggerDisplay("ReactiveWindow: {ViewModel}")]
-public class ReactiveAlderWindow<TViewModel> : ReactiveAlderWindow, IViewFor<TViewModel>
+[System.Diagnostics.DebuggerDisplay("DocketReactiveUserControl: {ViewModel}")]
+public class DocketReactiveUserControl<TViewModel> : DocketReactiveUserControl, IViewFor<TViewModel>
     where TViewModel : class
 {
     /// <inheritdoc cref="IViewFor{TViewModel}.ViewModel"/>
@@ -37,28 +35,28 @@ public class ReactiveAlderWindow<TViewModel> : ReactiveAlderWindow, IViewFor<TVi
     protected override bool IsValidViewModelValue(object? value) => value is null or TViewModel;
 }
 
-/// <summary>A non-generic ReactiveUI <see cref="AlderWindow"/> base that owns the Avalonia view model property.</summary>
-[System.Diagnostics.DebuggerDisplay("ReactiveWindowBase: {ToString(),nq}")]
-public class ReactiveAlderWindow : AlderWindow, IView, IViewFor
+/// <summary>A non-generic ReactiveUI <see cref="DocketReactiveUserControl"/> base that owns the Avalonia view model property.</summary>
+[System.Diagnostics.DebuggerDisplay("DocketReactiveUserControl: {ToString(),nq}")]
+public class DocketReactiveUserControl : UserControl, IView, IViewFor, ITransientDependency
 {
-    /// <summary>Identifies the ViewModel dependency property for a ReactiveWindow.</summary>
-    /// <remarks>This field is used to register and reference the ViewModel property within Avalonia's
-    /// property system. It enables data binding and change notification for the ViewModel associated with the
-    /// window.</remarks>
+    /// <summary>Identifies the ViewModel dependency property for a ReactiveUserControl.</summary>
+    /// <remarks>This property enables data binding of a view model to a ReactiveUserControl instance in
+    /// Avalonia applications. It is typically used to associate a view model with the control for reactive UI
+    /// scenarios.</remarks>
     public static readonly StyledProperty<object?> ViewModelProperty = AvaloniaProperty.Register<
-        ReactiveWindowBase,
+        DocketReactiveUserControl,
         object?
     >(nameof(IViewFor.ViewModel));
 
     /// <summary>Holds the view model value filter so the property-changed path allocates nothing.</summary>
     private readonly Func<object?, bool> _isValidViewModelValue;
 
-    /// <summary>Initializes a new instance of the <see cref="ReactiveWindowBase"/> class.</summary>
-    /// <remarks>This constructor configures the window to participate in activation lifecycle management. If
-    /// the associated view model implements IActivatableViewModel, its activation logic will be invoked when the window
-    /// is activated. This enables coordinated resource management and event handling between the view and its view
-    /// model.</remarks>
-    public ReactiveAlderWindow()
+    /// <summary>Initializes a new instance of the <see cref="DocketReactiveUserControl"/> class.</summary>
+    /// <remarks>When the control is activated, this constructor ensures that any activation logic defined in
+    /// the associated ViewModel is also executed, provided the ViewModel implements IActivatableViewModel. This enables
+    /// coordinated activation and deactivation between the view and its ViewModel, which is useful for managing
+    /// resources and subscriptions in reactive UI scenarios.</remarks>
+    public DocketReactiveUserControl()
     {
         _isValidViewModelValue = IsValidViewModelValue;
         ForwardActivation(this, ViewModelProperty);
@@ -79,7 +77,7 @@ public class ReactiveAlderWindow : AlderWindow, IView, IViewFor
         );
 
     /// <inheritdoc/>
-    /// <remarks>Implemented explicitly so <c>ReactiveWindow&lt;TViewModel&gt;</c> can expose the only public
+    /// <remarks>Implemented explicitly so <c>ReactiveUserControl&lt;TViewModel&gt;</c> can expose the only public
     /// <c>ViewModel</c> property; two public properties of that name and differing types would make ReactiveUI's
     /// resolution of it by name throw <see cref="System.Reflection.AmbiguousMatchException"/>.</remarks>
     [DisablePropertyInjection]

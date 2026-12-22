@@ -10,7 +10,7 @@ using ReactiveMarbles.Extensions.Hosting.Avalonia;
 namespace Docket.Views;
 
 [DebuggerDisplay("Title = {Title,nq}")]
-public partial class MainWindow : ReactiveAlderWindow<MainWindowViewModel>, IAvaloniaShell
+public partial class MainWindow : DocketReactiveWindow<MainWindowViewModel>, IAvaloniaShell
 {
     private readonly IRegionManager _regionManager;
     private readonly UserActivityMonitor _activityMonitor;

@@ -2,7 +2,7 @@ using Docket.ViewModels;
 
 namespace Docket.Views;
 
-public partial class LoginView : DockerUserControl<LoginViewModel>
+public partial class LoginView : DocketReactiveUserControl<LoginViewModel>
 {
     public LoginView()
     {

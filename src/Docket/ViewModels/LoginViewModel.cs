@@ -3,12 +3,14 @@ using Docket.Authentication;
 using Docket.Navigation.Regions;
 using Docket.Views;
 using FluentResults;
+using Microsoft.Extensions.Logging;
 using PocketBaseSharp;
 using ReactiveUI;
 using ReactiveUI.Primitives;
 using ReactiveUI.SourceGenerators;
 using Validly;
 using Validly.Validators;
+using Volo.Abp;
 
 namespace Docket.ViewModels;
 
@@ -126,50 +128,60 @@ public partial class LoginViewModel : NavigationViewModel
             {
                 LoginError = null;
 
-                if (!await ValidateViewModelAsync(cancellationToken))
-                    return;
-
-                if (SelectedAuthType == AuthPrincipalKind.Admin)
+                try
                 {
-                    var result = await PocketBase.Admin.AuthenticateWithPasswordAsync(
-                        EmailAddress.Trim(),
-                        Password,
+                    if (SelectedAuthType == AuthPrincipalKind.Admin)
+                    {
+                        var result = await PocketBase.Admin.AuthenticateWithPasswordAsync(
+                            EmailAddress.Trim(),
+                            Password,
+                            cancellationToken: cancellationToken
+                        );
+
+                        if (!result.IsSuccess)
+                        {
+                            HandleLoginFailure(result);
+                            return;
+                        }
+                    }
+                    else
+                    {
+                        var result = await PocketBase.User.AuthenticateWithPasswordAsync(
+                            EmailAddress.Trim(),
+                            Password,
+                            cancellationToken: cancellationToken
+                        );
+
+                        if (!result.IsSuccess)
+                        {
+                            HandleLoginFailure(result);
+                            return;
+                        }
+                    }
+
+                    await RegionManager.RequestNavigateAsync<MainView>(
+                        RegionId.MainWindow,
                         cancellationToken: cancellationToken
                     );
-
-                    if (!result.IsSuccess)
-                    {
-                        HandleLoginFailure(result);
-                        return;
-                    }
                 }
-                else
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
                 {
-                    var result = await PocketBase.User.AuthenticateWithPasswordAsync(
-                        EmailAddress.Trim(),
-                        Password,
-                        cancellationToken: cancellationToken
-                    );
-
-                    if (!result.IsSuccess)
-                    {
-                        HandleLoginFailure(result);
-                        return;
-                    }
+                    throw;
                 }
-
-                await RegionManager.RequestNavigateAsync<MainView>(
-                    RegionId.MainWindow,
-                    cancellationToken: cancellationToken
-                );
+                catch (Exception exception)
+                {
+                    LogException(exception, shouldCatch: true, shouldDisplay: false);
+                    ShowLoginError(GetExceptionMessage(exception));
+                }
             },
             "Signing in...",
-            BusyMode.IgnoreIfBusy
+            BusyMode.IgnoreIfBusy,
+            showException: false
         );
 
     private void HandleLoginFailure(ResultBase result)
     {
-        var message = string.Join(
+        var reasons = string.Join(
             Environment.NewLine,
             result
                 .Errors.Select(error => error.Message)
@@ -177,9 +189,32 @@ public partial class LoginViewModel : NavigationViewModel
                 .Distinct(StringComparer.Ordinal)
         );
 
-        if (string.IsNullOrWhiteSpace(message))
-            message = "Sign in failed. Please check your credentials and try again.";
+        if (!string.IsNullOrWhiteSpace(reasons))
+            Logger.LogWarning("Sign in failed: {Reasons}", reasons);
 
+        ShowLoginError(GetLoginFailureMessage(result));
+    }
+
+    private static string GetLoginFailureMessage(ResultBase result)
+    {
+        if (!PocketBaseErrorHelper.TryGetStatusCode(result, out var statusCode))
+            return "Sign in failed. Please try again.";
+
+        return statusCode switch
+        {
+            400 or 401 or 403 => "Sign in failed. Please check your email address and password.",
+            502 or 503 or 504 => "Unable to reach the server. Check your connection and try again.",
+            _ => "Sign in failed. Please try again.",
+        };
+    }
+
+    private static string GetExceptionMessage(Exception exception) =>
+        exception is IUserFriendlyException or IBusinessException
+            ? exception.Message
+            : "An unexpected error occurred. Please try again.";
+
+    private void ShowLoginError(string message)
+    {
         LoginError = message;
 
         ToastHandle? toastHandle = null;
