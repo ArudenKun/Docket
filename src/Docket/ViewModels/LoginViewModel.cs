@@ -1,4 +1,4 @@
-﻿using Alder.Avalonia.Controls;
+﻿using AtomUI.Desktop.Controls;
 using Docket.Authentication;
 using Docket.Navigation.Regions;
 using Docket.Views;
@@ -182,14 +182,9 @@ public partial class LoginViewModel : NavigationViewModel
 
         LoginError = message;
 
-        ToastHandle? toastHandle = null;
-        toastHandle = Toast.Show(
-            new ToastOptions(message)
-            {
-                ActionText = "Dismiss",
-                // ReSharper disable once AccessToModifiedClosure
-                Action = ReactiveCommand.Create(() => toastHandle?.Close()),
-            }
-        );
+        GetBasicManager()
+            ?.Show(
+                new Notification(type: NotificationType.Error, title: "Error", content: message)
+            );
     }
 }

@@ -1,5 +1,8 @@
 ﻿using System.ComponentModel;
-using Alder.Avalonia.Controls;
+using AtomUI.Desktop.Controls;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using ReactiveUI;
@@ -62,17 +65,50 @@ public abstract partial class ViewModel
                 ? ex.Message
                 : "An unexpected error occurred. Please try again.";
 
-            ToastHandle? toast = null;
-            toast = Toast.Show(
-                new ToastOptions(message)
-                {
-                    ActionText = "Dismiss",
-                    // ReSharper disable once AccessToModifiedClosure
-                    Action = ReactiveCommand.Create(() => toast?.Close()),
-                }
-            );
+            GetBasicManager()
+                ?.Show(
+                    new Notification(type: NotificationType.Error, title: "Error", content: message)
+                );
         }
 
         return shouldCatch;
+    }
+
+    private WindowNotificationManager? _basicManager;
+
+    private bool _isPauseOnHover = true;
+
+    protected WindowNotificationManager? GetBasicManager()
+    {
+        var manager = GetManager(ref _basicManager, NotificationPosition.TopRight);
+        if (manager is not null)
+        {
+            manager.IsPauseOnHover = _isPauseOnHover;
+        }
+        return manager;
+    }
+
+    private WindowNotificationManager? GetManager(
+        ref WindowNotificationManager? manager,
+        NotificationPosition position
+    )
+    {
+        if (manager is not null)
+        {
+            return manager;
+        }
+
+        var topLevel = TopLevel.GetTopLevel(
+            Application
+                .Current!.ApplicationLifetime!.As<IClassicDesktopStyleApplicationLifetime>()
+                .MainWindow
+        );
+        if (topLevel is null)
+        {
+            return null;
+        }
+
+        manager = new WindowNotificationManager(topLevel) { MaxItems = 0, Position = position };
+        return manager;
     }
 }

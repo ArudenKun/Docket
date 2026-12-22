@@ -6,20 +6,36 @@
   mc:Ignorable="d"
   x:DataType="vm:MainViewModel"
   d:DesignWidth="800"
-  xmlns:alder="clr-namespace:Alder.Avalonia.Controls;assembly=Alder.Avalonia"
+  xmlns:atom="https://atomui.net"
   xmlns:vm="clr-namespace:Docket.ViewModels"
   d:DesignHeight="450"
   x:Class="Docket.Views.MainView"
 >
-  <StackPanel MaxWidth="340" HorizontalAlignment="Stretch" Spacing="4" Margin="8,16">
-    <alder:AlderLabel x:Name="EmailLabel" Content="Test" Target="{CompiledBinding #EmailEditor}" />
-    <alder:AlderInput
-      x:Name="EmailEditor"
-      FullWidth="True"
-      Type="Text"
-      Text="{CompiledBinding Greeting}"
-      AutomationProperties.LabeledBy="{CompiledBinding #EmailLabel}"
-    />
-    <alder:AlderFieldError Target="{CompiledBinding #EmailEditor}" />
-  </StackPanel>
+  <atom:Form
+    LabelColInfo="8*"
+    WrapperColInfo="16*"
+    MinWidth="600"
+    HorizontalAlignment="Left"
+    Name="BasicForm"
+  >
+    <atom:FormItem
+      LabelText="Email"
+      FieldName="email"
+      IsRequired="True"
+      RequiredMark="RequiredText"
+    >
+      <atom:LineEdit Text="{Binding Greeting}" />
+    </atom:FormItem>
+  </atom:Form>
+  <!-- <StackPanel MaxWidth="340" HorizontalAlignment="Stretch" Spacing="4" Margin="8,16"> -->
+  <!--   <atom:MarqueeLabel x:Name="EmailLabel" Content="Test" Target="{CompiledBinding #EmailEditor}" /> -->
+  <!--   <atom:AlderInput -->
+  <!--     x:Name="EmailEditor" -->
+  <!--     FullWidth="True" -->
+  <!--     Type="Text" -->
+  <!--     Text="{CompiledBinding Greeting}" -->
+  <!--     AutomationProperties.LabeledBy="{CompiledBinding #EmailLabel}" -->
+  <!--   /> -->
+  <!--   <atom:AlderFieldError Target="{CompiledBinding #EmailEditor}" /> -->
+  <!-- </StackPanel> -->
 </UserControl>

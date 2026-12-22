@@ -1,7 +1,6 @@
 ﻿<Application
   xmlns="https://github.com/avaloniaui"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-  xmlns:themes="clr-namespace:Alder.Avalonia.Themes;assembly=Alder.Avalonia"
   x:Class="Docket.App"
   RequestedThemeVariant="Default"
 >
@@ -9,6 +8,5 @@
 
   <Application.Styles>
     <Fluent2Theme />
-    <themes:AlderTheme />
   </Application.Styles>
 </Application>

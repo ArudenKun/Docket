@@ -1,4 +1,3 @@
-using Alder.Avalonia.Controls;
 using AsyncAwaitBestPractices;
 using Avalonia.Threading;
 using FluentResults;
@@ -405,9 +404,9 @@ public sealed class AuthSessionMonitor : IHostedService, IDisposable
 
         if (!string.IsNullOrWhiteSpace(toastMessage))
         {
-            await Dispatcher.UIThread.InvokeAsync(() =>
-            {
-                _ = Toast.Show(new ToastOptions(toastMessage));
+            await Dispatcher.UIThread.InvokeAsync(() => {
+                // TODO: Implement for AtomUI
+                // _ = Toast.Show(new ToastOptions(toastMessage));
             });
         }
 

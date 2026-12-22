@@ -1,4 +1,9 @@
-﻿using Autofac;
+﻿using AtomUI;
+using AtomUI.DesignLanguages.AntDesign;
+using AtomUI.Desktop.Controls;
+using AtomUI.Fonts.Inter;
+using AtomUI.Localization;
+using Autofac;
 using Autofac.Extensions.DependencyInjection;
 using Avalonia;
 using Avalonia.Controls;
@@ -76,9 +81,38 @@ public static class Program
                 .ConfigureAvalonia(avaloniaBuilder =>
                     avaloniaBuilder
                         .UseApplication(typeof(App))
-                        .UseWindow(typeof(MainWindow))
+                        // .UseWindow(typeof(MainWindow))
                         .ConfigureAppBuilder(appBuilder =>
-                            appBuilder.UsePlatformDetect().WithDeveloperTools().LogToTrace()
+                            appBuilder
+                                .UseAtomUIPlatformDetect()
+                                .WithAtomUIDefaultOptions()
+                                .WithFontInter()
+                                .UseAtomUI(atomBuilder =>
+                                    atomBuilder
+                                        .WithApplicationId(DocketConsts.Name)
+                                        .UseLanguages(LanguageTags.EnUS, [LanguageTags.EnUS])
+                                        .UseDesktopControls()
+                                        .UseDesktopDataGrid()
+                                        .UseDesktopExtras()
+                                        .UseAntDesign(static ant =>
+                                            ant.WithDefaultTheme(AntDesignThemes.DaybreakBlue)
+                                        )
+                                        .UseMainWindow(async ctx =>
+                                        {
+                                            ctx.Progress.Report(
+                                                new StartupProgress("Loading projects…", 0.3)
+                                            );
+
+                                            await Task.Delay(TimeSpan.FromSeconds(3));
+                                            ctx.Progress.Report(
+                                                new StartupProgress("Preparing workspace…", 0.8)
+                                            );
+                                            return AppLocator.Current.GetService<MainWindow>()!;
+                                        })
+                                )
+                                .UsePlatformDetect()
+                                .WithDeveloperTools()
+                                .LogToTrace()
                         )
                 )
                 .UseAvaloniaLifetime(ShutdownMode.OnMainWindowClose);
@@ -111,7 +145,6 @@ public static class Program
 #if DEBUG
             .WithDeveloperTools()
 #endif
-            .WithInterFont()
             .LogToTrace()
             .UseReactiveUI(_ => { });
 }

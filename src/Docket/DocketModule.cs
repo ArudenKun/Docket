@@ -64,10 +64,10 @@ public partial class DocketModule : AbpModule
 
     private static void ConfigureNavigation(ServiceConfigurationContext context)
     {
-        context
-            .Services.AddNavigationSupport()
-            .RegisterInnerIndicatorProvider<AlderInnerIndicatorProvider>()
-            .RegisterRegionAdapter<AlderTransitioningContentRegionAdapter>();
+        context.Services.AddNavigationSupport();
+        // TODO: Impelement for AtomUI
+        // .RegisterInnerIndicatorProvider<AlderInnerIndicatorProvider>()
+        // .RegisterRegionAdapter<AlderTransitioningContentRegionAdapter>();
         RegisterViews(context.Services);
         RegisterNavigationInterceptors(context.Services);
     }

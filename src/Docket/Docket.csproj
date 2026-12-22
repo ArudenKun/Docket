@@ -18,17 +18,19 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Alder.Avalonia" Version="2.2.0" />
     <PackageReference Include="AsyncAwaitBestPractices" Version="11.0.0" />
     <PackageReference Include="AsyncImageLoader.Avalonia" Version="4.0.0" />
     <PackageReference Include="AsyncNavigation.Avalonia" Version="2.0.2" />
+    <PackageReference Include="AtomUI.Desktop.Controls.DataGrid.Themes.AntDesign" Version="6.3.5" />
+    <PackageReference Include="AtomUI.Desktop.Controls.Extras" Version="6.3.5" />
+    <PackageReference Include="AtomUI.Desktop.Controls.Themes.AntDesign" Version="6.3.5" />
+    <PackageReference Include="AtomUI.Fonts.Inter" Version="6.3.2" />
+    <PackageReference Include="AtomUI.Generator" Version="6.3.5" />
     <PackageReference Include="AutoInterface" Version="2.4.2">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
-    <PackageReference Include="Avalonia" Version="12.2.2" />
     <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
-    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.2" />
     <PackageReference Include="Avalonia.Themes.Fluent2" Version="12.2.2" />
     <PackageReference Include="AvaloniaUI.DiagnosticsSupport" Version="2.2.3">
       <IncludeAssets Condition="'$(Configuration)' != 'Debug'">None</IncludeAssets>
@@ -46,7 +48,6 @@
     </PackageReference>
     <PackageReference Include="PocketBaseSharp" Version="1.1.0" />
     <PackageReference Include="ReactiveUI.Primitives.Async" Version="11.1.0" />
-    <PackageReference Include="ReactiveUI.Primitives.Extensions" Version="6.0.0" />
     <PackageReference Include="Serilog.Exceptions" Version="8.4.0" />
     <PackageReference Include="Serilog.Extensions.Hosting" Version="11.0.1" />
     <PackageReference Include="Serilog.Settings.Configuration" Version="11.0.1" />
