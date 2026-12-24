@@ -4,17 +4,16 @@ using Avalonia.Controls;
 using Configuration.Writable;
 using Docket.Authentication;
 using Docket.Core;
+using Docket.Core.IO;
 using Docket.Navigation.Indicators;
 using Docket.Navigation.Regions;
-using Docket.Networking;
 using Docket.Settings;
 using Docket.ViewModels;
 using Docket.Views;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
-using PocketBaseSharp;
+using PocketBase.SDK.Abstractions;
+using PocketBase.SDK.DependencyInjection;
 using ReactiveUI;
 using ServiceScan.SourceGenerator;
 using Volo.Abp.Autofac;
@@ -31,46 +30,41 @@ public partial class DocketModule : AbpModule
         context.Services.AddConventionalRegistrar(new ViewConventionalRegistrar());
         context.Services.AddConventionalRegistrar(new ViewModelConventionalRegistrar());
 
-        //var appPaths = context.Services.GetSingletonInstance<AppPaths>();
-        context.Services.AddWritableOptions<ApiSettings>(options =>
-        {
-            options.SectionName = "Api";
-            options.UseDataAnnotationsValidation = true;
-            options.UseExecutableDirectory().AddFilePath("appsettings.json");
-        });
+        var appPaths = context.Services.GetSingletonInstance<AppPaths>();
+        context
+            .Services.AddWritableOptions<ApiSettings>(c =>
+            {
+                c.SectionName = "Api";
+                c.UseDataAnnotationsValidation = true;
+                c.UseExecutableDirectory().AddFilePath("appsettings.json");
+            })
+            .AddWritableOptions<AppSettings>(c =>
+            {
+                c.UseDataAnnotationsValidation = true;
+                c.UseCustomDirectory(appPaths.Config).AddFilePath("settings.json");
+            });
     }
 
     public override void ConfigureServices(ServiceConfigurationContext context)
     {
+        var configuration = context.Services.GetConfiguration();
+
         Configure<AbpVirtualFileSystemOptions>(options =>
         {
             options.FileSets.AddEmbedded<DocketModule>();
         });
 
-        context.Services.AddSingleton(sp =>
-        {
-            var handler = new PocketBaseHttpHandler(
-                sp.GetRequiredService<ILogger<PocketBaseHttpHandler>>()
-            )
+        context.Services.AddPocketBase(
+            options =>
             {
-                InnerHandler = new HttpClientHandler(),
-            };
-
-            var httpClient = new HttpClient(handler);
-
-            return new PocketBase(
-                sp.GetRequiredService<IOptions<ApiSettings>>().Value.Url,
-                httpClient: httpClient
-            );
-        });
+                var baseUrl = configuration["Api:Url"];
+                ArgumentException.ThrowIfNullOrWhiteSpace(baseUrl);
+                options.BaseUrl = baseUrl;
+            },
+            ServiceLifetime.Singleton
+        );
 
         context.Services.AddSingleton(TimeProvider.System);
-        context.Services.AddSingleton<UserActivityMonitor>();
-        context.Services.AddSingleton<AuthNavigationService>();
-        context.Services.AddSingleton<AuthSessionMonitor>();
-        context.Services.AddSingleton<IHostedService>(sp =>
-            sp.GetRequiredService<AuthSessionMonitor>()
-        );
 
         context.Services.AddSingleton(MessageBus.Current);
 

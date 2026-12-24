@@ -5,11 +5,12 @@ using Avalonia.Controls;
 using Docket.Core;
 using Docket.Core.IO;
 using Docket.Views;
+using HotAvalonia;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using ReactiveMarbles.Extensions.Hosting.Avalonia;
 using ReactiveUI.Avalonia;
 using ReactiveUI.Builder;
+using ReactiveUI.Hosting.Extensions.Avalonia;
 using Serilog;
 using Splat;
 using Splat.Autofac;
@@ -55,14 +56,15 @@ public static class Program
             var containerBuilder = new ContainerBuilder();
             var autofacResolver = containerBuilder.UseAutofacDependencyResolver();
             containerBuilder.RegisterInstance(autofacResolver);
-            builder.ConfigureContainer(new AbpAutofacServiceProviderFactory(containerBuilder));
-            builder.Services.AddObjectAccessor(containerBuilder);
 
             _ = AppLocator
                 .CurrentMutable.CreateReactiveUIBuilder()
                 .WithRegistration(static r => r.InitializeSplat())
                 .WithAvalonia()
                 .BuildApp();
+
+            builder.ConfigureContainer(new AbpAutofacServiceProviderFactory(containerBuilder));
+            builder.Services.AddObjectAccessor(containerBuilder);
 
             builder.Services.AddSingleton(appPaths);
             builder.Services.AddSerilog(
@@ -78,7 +80,11 @@ public static class Program
                         .UseApplication(typeof(App))
                         .UseWindow(typeof(MainWindow))
                         .ConfigureAppBuilder(appBuilder =>
-                            appBuilder.UsePlatformDetect().WithDeveloperTools().LogToTrace()
+                            appBuilder
+                                .UsePlatformDetect()
+                                .UseHotReload()
+                                .WithDeveloperTools()
+                                .LogToTrace()
                         )
                 )
                 .UseAvaloniaLifetime(ShutdownMode.OnMainWindowClose);

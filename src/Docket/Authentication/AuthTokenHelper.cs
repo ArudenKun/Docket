@@ -1,5 +1,6 @@
-using System.Text;
+using System.Globalization;
 using System.Text.Json;
+using PocketBase.SDK;
 
 namespace Docket.Authentication;
 
@@ -12,74 +13,40 @@ internal static class AuthTokenHelper
         if (string.IsNullOrWhiteSpace(token))
             return false;
 
-        var parts = token.Split('.', StringSplitOptions.RemoveEmptyEntries);
-        if (parts.Length != 3)
+        var payload = PocketBaseJwt.GetTokenPayload(token);
+        if (!payload.TryGetValue("exp", out var expElement))
+            return false;
+
+        double seconds;
+        switch (expElement.ValueKind)
+        {
+            case JsonValueKind.Number when expElement.TryGetDouble(out var numericSeconds):
+                seconds = numericSeconds;
+                break;
+            case JsonValueKind.String
+                when double.TryParse(
+                    expElement.GetString(),
+                    NumberStyles.Float,
+                    CultureInfo.InvariantCulture,
+                    out var parsedSeconds
+                ):
+                seconds = parsedSeconds;
+                break;
+            default:
+                return false;
+        }
+
+        if (!double.IsFinite(seconds))
             return false;
 
         try
         {
-            var payload = Base64UrlDecode(parts[1]);
-            using var document = JsonDocument.Parse(payload);
-
-            if (
-                !document.RootElement.TryGetProperty("exp", out var expElement)
-                || expElement.ValueKind != JsonValueKind.Number
-            )
-            {
-                return false;
-            }
-
-            if (expElement.TryGetInt64(out var seconds))
-            {
-                expiresAt = DateTimeOffset.FromUnixTimeSeconds(seconds);
-                return true;
-            }
-
-            if (expElement.TryGetDouble(out var fractionalSeconds))
-            {
-                expiresAt = DateTimeOffset.FromUnixTimeSeconds((long)fractionalSeconds);
-                return true;
-            }
-
-            return false;
+            expiresAt = DateTimeOffset.FromUnixTimeSeconds((long)seconds);
+            return true;
         }
-        catch (Exception ex) when (ex is FormatException or JsonException or ArgumentOutOfRangeException)
+        catch (ArgumentOutOfRangeException)
         {
             return false;
         }
-    }
-
-    private static byte[] Base64UrlDecode(string payload)
-    {
-        var builder = new StringBuilder(payload.Length + 3);
-        foreach (var character in payload)
-        {
-            switch (character)
-            {
-                case '-':
-                    builder.Append('+');
-                    break;
-                case '_':
-                    builder.Append('/');
-                    break;
-                default:
-                    builder.Append(character);
-                    break;
-            }
-        }
-
-        switch (builder.Length % 4)
-        {
-            case 2:
-                builder.Append("==");
-                break;
-            case 3:
-                builder.Append('=');
-                break;
-            case 1:
-                throw new FormatException("Invalid base64url payload.");
-        }
-
-        return Convert.FromBase64String(builder.ToString());
     }
 }

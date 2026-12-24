@@ -1,10 +1,10 @@
 ﻿using Alder.Avalonia.Controls;
 using Docket.Authentication;
+using Docket.Core.PocketBase;
 using Docket.Navigation.Regions;
 using Docket.Views;
-using FluentResults;
 using Microsoft.Extensions.Logging;
-using PocketBaseSharp;
+using PocketBase.SDK.Abstractions;
 using ReactiveUI;
 using ReactiveUI.Primitives;
 using ReactiveUI.SourceGenerators;
@@ -18,10 +18,12 @@ namespace Docket.ViewModels;
 public partial class LoginViewModel : NavigationViewModel
 {
     private readonly IObservable<bool> _canLogin;
+    private bool _emailTouched;
+    private bool _passwordTouched;
 
-    public LoginViewModel(PocketBase pocketBase)
+    public LoginViewModel(IPocketBaseClient pocketBaseClient)
     {
-        PocketBase = pocketBase;
+        PocketBaseClient = pocketBaseClient;
 
         _canLogin = this.WhenAnyValue(
                 x => x.EmailAddress,
@@ -37,7 +39,7 @@ public partial class LoginViewModel : NavigationViewModel
             .DistinctUntilChanged();
     }
 
-    protected PocketBase PocketBase { get; }
+    protected IPocketBaseClient PocketBaseClient { get; }
 
     public AuthPrincipalKind SelectedAuthType
     {
@@ -50,9 +52,19 @@ public partial class LoginViewModel : NavigationViewModel
             field = value;
             this.RaisePropertyChanged();
             this.RaisePropertyChanged(nameof(SelectedAuthTypeKey));
+            this.RaisePropertyChanged(nameof(AuthTypeDescription));
+            this.RaisePropertyChanged(nameof(EmailPlaceholder));
             LoginError = null;
         }
-    } = AuthPrincipalKind.Admin;
+    } = AuthPrincipalKind.User;
+
+    public string AuthTypeDescription =>
+        SelectedAuthType == AuthPrincipalKind.Admin
+            ? "Sign in with your administrator account."
+            : "Sign in with your user account.";
+
+    public string EmailPlaceholder =>
+        SelectedAuthType == AuthPrincipalKind.Admin ? "admin@example.com" : "user@example.com";
 
     public string SelectedAuthTypeKey
     {
@@ -63,6 +75,9 @@ public partial class LoginViewModel : NavigationViewModel
                 SelectedAuthType = authType;
         }
     }
+
+    [Reactive]
+    public partial bool IsPasswordVisible { get; set; }
 
     public string? LoginError
     {
@@ -88,19 +103,45 @@ public partial class LoginViewModel : NavigationViewModel
     [CustomValidation]
     public partial string Password { get; set; } = string.Empty;
 
+    public void MarkEmailTouched()
+    {
+        if (_emailTouched)
+            return;
+
+        _emailTouched = true;
+        this.RaisePropertyChanged(nameof(EmailAddress));
+    }
+
+    public void MarkPasswordTouched()
+    {
+        if (_passwordTouched)
+            return;
+
+        _passwordTouched = true;
+        this.RaisePropertyChanged(nameof(Password));
+    }
+
     IEnumerable<ValidationMessage> ILoginViewModelCustomValidation.ValidateEmailAddress()
     {
         if (string.IsNullOrWhiteSpace(EmailAddress))
         {
-            yield return new ValidationMessage(
-                "Email address is required.",
-                "Docket.Validations.EmailAddressRequired"
-            );
+            if (_emailTouched)
+            {
+                yield return new ValidationMessage(
+                    "Email address is required.",
+                    "Docket.Validations.EmailAddressRequired"
+                );
+            }
+
             yield break;
         }
 
+        _emailTouched = true;
+
         if (
-            !new System.ComponentModel.DataAnnotations.EmailAddressAttribute().IsValid(EmailAddress)
+            !new System.ComponentModel.DataAnnotations.EmailAddressAttribute().IsValid(
+                EmailAddress.Trim()
+            )
         )
         {
             yield return new ValidationMessage(
@@ -114,11 +155,18 @@ public partial class LoginViewModel : NavigationViewModel
     {
         if (string.IsNullOrEmpty(Password))
         {
-            yield return new ValidationMessage(
-                "Password is required.",
-                "Docket.Validations.PasswordRequired"
-            );
+            if (_passwordTouched)
+            {
+                yield return new ValidationMessage(
+                    "Password is required.",
+                    "Docket.Validations.PasswordRequired"
+                );
+            }
+
+            yield break;
         }
+
+        _passwordTouched = true;
     }
 
     [ReactiveCommand(CanExecute = nameof(_canLogin))]
@@ -132,31 +180,19 @@ public partial class LoginViewModel : NavigationViewModel
                 {
                     if (SelectedAuthType == AuthPrincipalKind.Admin)
                     {
-                        var result = await PocketBase.Admin.AuthenticateWithPasswordAsync(
+                        await PocketBaseClient.SuperUsers.AuthWithPasswordAsync(
                             EmailAddress.Trim(),
                             Password,
                             cancellationToken: cancellationToken
                         );
-
-                        if (!result.IsSuccess)
-                        {
-                            HandleLoginFailure(result);
-                            return;
-                        }
                     }
                     else
                     {
-                        var result = await PocketBase.User.AuthenticateWithPasswordAsync(
+                        await PocketBaseClient.Users.AuthWithPasswordAsync(
                             EmailAddress.Trim(),
                             Password,
                             cancellationToken: cancellationToken
                         );
-
-                        if (!result.IsSuccess)
-                        {
-                            HandleLoginFailure(result);
-                            return;
-                        }
                     }
 
                     await RegionManager.RequestNavigateAsync<MainView>(
@@ -167,6 +203,10 @@ public partial class LoginViewModel : NavigationViewModel
                 catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
                 {
                     throw;
+                }
+                catch (PocketBaseException ex)
+                {
+                    HandleLoginFailure(ex);
                 }
                 catch (Exception exception)
                 {
@@ -179,34 +219,23 @@ public partial class LoginViewModel : NavigationViewModel
             showException: false
         );
 
-    private void HandleLoginFailure(ResultBase result)
+    private void HandleLoginFailure(PocketBaseException ex)
     {
-        var reasons = string.Join(
-            Environment.NewLine,
-            result
-                .Errors.Select(error => error.Message)
-                .Where(error => !string.IsNullOrWhiteSpace(error))
-                .Distinct(StringComparer.Ordinal)
-        );
+        var message = ex.Message;
 
-        if (!string.IsNullOrWhiteSpace(reasons))
-            Logger.LogWarning("Sign in failed: {Reasons}", reasons);
+        if (!string.IsNullOrWhiteSpace(message))
+            Logger.LogWarning("Sign in failed: {Reasons}", message);
 
-        ShowLoginError(GetLoginFailureMessage(result));
+        ShowLoginError(GetLoginFailureMessage(ex));
     }
 
-    private static string GetLoginFailureMessage(ResultBase result)
-    {
-        if (!PocketBaseErrorHelper.TryGetStatusCode(result, out var statusCode))
-            return "Sign in failed. Please try again.";
-
-        return statusCode switch
+    private static string GetLoginFailureMessage(PocketBaseException ex) =>
+        ex.Status switch
         {
             400 or 401 or 403 => "Sign in failed. Please check your email address and password.",
             502 or 503 or 504 => "Unable to reach the server. Check your connection and try again.",
             _ => "Sign in failed. Please try again.",
         };
-    }
 
     private static string GetExceptionMessage(Exception exception) =>
         exception is IUserFriendlyException or IBusinessException

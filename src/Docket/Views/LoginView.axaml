@@ -1,76 +1,111 @@
 <UserControl
+  x:Class="Docket.Views.LoginView"
   xmlns="https://github.com/avaloniaui"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-  xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-  xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-  mc:Ignorable="d"
-  d:DesignWidth="800"
-  d:DesignHeight="450"
   xmlns:alder="clr-namespace:Alder.Avalonia.Controls;assembly=Alder.Avalonia"
+  xmlns:chrome="using:Avalonia.Controls.Chrome"
+  xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
   xmlns:docket="https://github.com/ArudenKun/Docket"
+  xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+  d:DesignHeight="520"
+  d:DesignWidth="800"
   x:DataType="docket:LoginViewModel"
-  x:Class="Docket.Views.LoginView"
+  mc:Ignorable="d"
 >
-  <Grid>
-    <alder:AlderCard
-      MaxWidth="420"
-      Margin="24"
-      HorizontalAlignment="Center"
-      VerticalAlignment="Center"
-      Title="Sign in"
-      Description="Choose an account type and enter your credentials."
-    >
-      <alder:AlderForm
-        x:Name="LoginForm"
-        SubmitCommand="{CompiledBinding LoginCommand}"
-        IsSubmitting="{CompiledBinding IsBusy}"
+  <alder:AlderCard
+    Width="360"
+    Padding="28"
+    HorizontalAlignment="Center"
+    VerticalAlignment="Center"
+    chrome:WindowDecorationProperties.ElementRole="User"
+    Background="{DynamicResource AlderSurface}"
+    BorderBrush="{DynamicResource AlderBorder}"
+    BorderThickness="1"
+  >
+    <StackPanel Spacing="18">
+      <StackPanel Spacing="6">
+        <TextBlock FontSize="18" FontWeight="SemiBold" Text="Docket" />
+        <TextBlock FontSize="30" FontWeight="Bold" Text="Sign In" />
+        <alder:AlderTypography
+          Text="{CompiledBinding AuthTypeDescription}"
+          TextWrapping="Wrap"
+          Type="BodySmall"
+          Color="Muted"
+        />
+      </StackPanel>
+
+      <alder:AlderSegment
+        x:Name="AuthTypeSegment"
+        HorizontalAlignment="Center"
+        AutomationProperties.Name="Account type"
+        IsEnabled="{CompiledBinding !IsBusy}"
+        SelectedKey="{CompiledBinding SelectedAuthTypeKey,
+                                              Mode=TwoWay}"
       >
-        <alder:AlderFieldset
-          Legend="Account"
-          Description="Select the account type you want to sign in with."
-        >
-          <StackPanel Spacing="16">
-            <alder:AlderSegment
-              SelectedKey="{CompiledBinding SelectedAuthTypeKey, Mode=TwoWay}"
-              IsEnabled="{CompiledBinding !IsBusy}"
-            >
-              <alder:AlderSegmentItem Key="admin" Content="Admin" />
-              <alder:AlderSegmentItem Key="user" Content="User" />
-            </alder:AlderSegment>
-            <alder:AlderTextField
-              Label="Email"
-              Type="Email"
-              IsRequired="True"
-              IsReadOnly="{CompiledBinding IsBusy}"
-              PlaceholderText="admin@example.com"
-              Text="{CompiledBinding EmailAddress, Mode=TwoWay}"
-            />
-            <alder:AlderTextField
-              Label="Password"
-              Type="Password"
-              IsRequired="True"
-              IsReadOnly="{CompiledBinding IsBusy}"
-              PlaceholderText="Enter your password"
-              Text="{CompiledBinding Password, Mode=TwoWay}"
-            />
-            <alder:AlderAlert
-              Title="Sign in failed"
-              Description="{CompiledBinding LoginError}"
-              Color="Danger"
-              IsVisible="{CompiledBinding HasLoginError}"
-            />
-          </StackPanel>
-          <alder:AlderFieldset.Actions>
-            <alder:AlderButton
-              Content="Sign in"
-              Command="{CompiledBinding #LoginForm.Submit}"
-              IsPending="{CompiledBinding IsBusy}"
-              Variant="Primary"
-              FullWidth="True"
-            />
-          </alder:AlderFieldset.Actions>
-        </alder:AlderFieldset>
-      </alder:AlderForm>
-    </alder:AlderCard>
-  </Grid>
+        <alder:AlderSegmentItem Key="user" Content="User" />
+        <alder:AlderSegmentItem Key="admin" Content="Admin" />
+      </alder:AlderSegment>
+
+      <StackPanel Spacing="6">
+        <alder:AlderLabel x:Name="AccountLabel" Content="Email" Target="{Binding #AccountField}" />
+        <alder:AlderInput
+          x:Name="AccountField"
+          Height="44"
+          AutomationProperties.LabeledBy="{Binding #AccountLabel}"
+          FullWidth="True"
+          IsReadOnly="{CompiledBinding IsBusy}"
+          LostFocus="OnAccountFieldLostFocus"
+          PlaceholderText="{CompiledBinding EmailPlaceholder}"
+          ShowClearButton="True"
+          Text="{CompiledBinding EmailAddress,
+                                           Mode=TwoWay}"
+          Type="Email"
+        />
+        <alder:AlderFieldError Target="{CompiledBinding #AccountField}" />
+      </StackPanel>
+
+      <StackPanel Spacing="6">
+        <alder:AlderLabel
+          x:Name="PasswordLabel"
+          Content="Password"
+          Target="{Binding #PasswordField}"
+        />
+        <alder:AlderInputGroup
+          x:Name="PasswordField"
+          Height="44"
+          AutomationProperties.LabeledBy="{Binding #PasswordLabel}"
+          FullWidth="True"
+          IsReadOnly="{CompiledBinding IsBusy}"
+          LostFocus="OnPasswordFieldLostFocus"
+          PlaceholderText="Password"
+          RevealPassword="{CompiledBinding IsPasswordVisible,
+                                                     Mode=TwoWay}"
+          ShowPasswordToggle="True"
+          Text="{CompiledBinding Password,
+                                           Mode=TwoWay}"
+          Type="Password"
+        />
+        <alder:AlderFieldError Target="{CompiledBinding #PasswordField}" />
+      </StackPanel>
+
+      <alder:AlderAlert
+        Title="Sign in failed"
+        AutomationProperties.LiveSetting="Polite"
+        Description="{CompiledBinding LoginError}"
+        IsVisible="{CompiledBinding HasLoginError}"
+        Color="Danger"
+      />
+
+      <alder:AlderButton
+        x:Name="SignInButton"
+        Height="44"
+        Command="{CompiledBinding LoginCommand}"
+        Content="Sign In"
+        FullWidth="True"
+        IsDefault="True"
+        IsPending="{CompiledBinding IsBusy}"
+        Variant="Primary"
+      />
+    </StackPanel>
+  </alder:AlderCard>
 </UserControl>

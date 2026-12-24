@@ -1,15 +1,14 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
-
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-	  <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="PocketBase.SDK.DependencyInjection" Version="1.0.4" />
     <PackageReference Include="Volo.Abp.Core" Version="11.0.1" />
     <PackageReference Include="Volo.Abp.VirtualFileSystem" Version="11.0.1" />
   </ItemGroup>
-
 </Project>

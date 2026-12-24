@@ -5,10 +5,11 @@ using Docket.Navigation.Regions;
 using Docket.Views;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Volo.Abp.DependencyInjection;
 
 namespace Docket.Authentication;
 
-public sealed class AuthNavigationService
+public sealed class AuthNavigationService : ISingletonDependency
 {
     private static readonly ViewId LoginViewId = typeof(LoginView).GetViewId();
 
@@ -40,6 +41,7 @@ public sealed class AuthNavigationService
                 TaskCreationOptions.RunContinuationsAsynchronously
             );
 
+            // ReSharper disable once AsyncVoidLambda
             Dispatcher.UIThread.Post(async () =>
             {
                 try

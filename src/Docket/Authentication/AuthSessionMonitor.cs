@@ -1,18 +1,24 @@
 using Alder.Avalonia.Controls;
 using AsyncAwaitBestPractices;
 using Avalonia.Threading;
-using FluentResults;
+using Docket.Core.PocketBase;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using PocketBaseSharp;
-using PocketBaseSharp.Models;
+using PocketBase.SDK.Abstractions;
+using Volo.Abp.DependencyInjection;
 
 namespace Docket.Authentication;
 
-public sealed class AuthSessionMonitor : IHostedService, IDisposable
+[ExposeServices(typeof(IHostedService), IncludeSelf = true)]
+public sealed class AuthSessionMonitor : IHostedService, IDisposable, ISingletonDependency
 {
-    private readonly PocketBase _pocketBase;
+    private const string ExpiredSessionMessage = "Your session has expired. Please sign in again.";
+    private const string IdleSessionMessage = "You were signed out due to inactivity.";
+
+    private static readonly AsyncLocal<RefreshOrigin?> ActiveRefreshOrigin = new();
+
+    private readonly IPocketBaseClient _pocketBaseClient;
     private readonly UserActivityMonitor _activityMonitor;
     private readonly AuthNavigationService _navigationService;
     private readonly AuthSessionOptions _options;
@@ -23,8 +29,17 @@ public sealed class AuthSessionMonitor : IHostedService, IDisposable
     private readonly CancellationTokenSource _shutdownCts = new();
 
     private Task? _loopTask;
+    private IDisposable? _authStoreSubscription;
     private int _started;
     private int _disposed;
+
+    private CancellationTokenSource? _refreshCancellation;
+    private RefreshOrigin? _refreshOrigin;
+    private bool _refreshInProgress;
+    private bool _refreshInvalidated;
+    private bool _refreshClearedStore;
+    private string? _refreshAcceptedToken;
+    private RecordModel? _refreshAcceptedRecord;
 
     private string? _token;
     private AuthPrincipalKind? _principalKind;
@@ -32,9 +47,10 @@ public sealed class AuthSessionMonitor : IHostedService, IDisposable
     private bool _authenticated;
     private int _consecutiveRefreshFailures;
     private DateTimeOffset _nextRefreshAttemptAt = DateTimeOffset.MinValue;
+    private long _stateVersion;
 
     public AuthSessionMonitor(
-        PocketBase pocketBase,
+        IPocketBaseClient pocketBaseClient,
         UserActivityMonitor activityMonitor,
         AuthNavigationService navigationService,
         IOptions<AuthSessionOptions> options,
@@ -42,16 +58,20 @@ public sealed class AuthSessionMonitor : IHostedService, IDisposable
         ILogger<AuthSessionMonitor> logger
     )
     {
-        _pocketBase = pocketBase;
+        _pocketBaseClient = pocketBaseClient;
         _activityMonitor = activityMonitor;
         _navigationService = navigationService;
         _options = options.Value;
         _timeProvider = timeProvider;
         _logger = logger;
 
-        // Seed state before the UI starts navigating so persisted sessions are recognized
+        // Seed state before the UI starts navigating so existing sessions are recognized
         // even if the Avalonia window loads before StartAsync runs.
-        UpdateState(_pocketBase.AuthStore.Token, _pocketBase.AuthStore.Model);
+        UpdateState(
+            _pocketBaseClient.AuthStore.Token,
+            _pocketBaseClient.AuthStore.Record,
+            fromRefresh: false
+        );
     }
 
     public bool IsAuthenticated
@@ -60,10 +80,7 @@ public sealed class AuthSessionMonitor : IHostedService, IDisposable
         {
             lock (_stateLock)
             {
-                return _authenticated
-                    && _principalKind is not null
-                    && _expiresAt is { } expiresAt
-                    && expiresAt > _timeProvider.GetUtcNow();
+                return IsAuthenticatedCoreLocked();
             }
         }
     }
@@ -73,8 +90,23 @@ public sealed class AuthSessionMonitor : IHostedService, IDisposable
         if (Interlocked.Exchange(ref _started, 1) != 0)
             return Task.CompletedTask;
 
-        _pocketBase.AuthStore.OnChange += OnAuthStoreChanged;
-        UpdateState(_pocketBase.AuthStore.Token, _pocketBase.AuthStore.Model);
+        _authStoreSubscription = _pocketBaseClient.AuthStore.OnChange(OnAuthStoreChanged);
+        UpdateState(
+            _pocketBaseClient.AuthStore.Token,
+            _pocketBaseClient.AuthStore.Record,
+            fromRefresh: false
+        );
+
+        string? token;
+        long version;
+        lock (_stateLock)
+        {
+            token = _token;
+            version = _stateVersion;
+        }
+
+        ClearUnusableAuthStateIfNeeded(token, version);
+
         _loopTask = RunLoopAsync(_shutdownCts.Token);
         return Task.CompletedTask;
     }
@@ -84,8 +116,16 @@ public sealed class AuthSessionMonitor : IHostedService, IDisposable
         if (Interlocked.Exchange(ref _started, 0) == 0)
             return;
 
-        _pocketBase.AuthStore.OnChange -= OnAuthStoreChanged;
-        await _shutdownCts.CancelAsync();
+        Interlocked.Exchange(ref _authStoreSubscription, null)?.Dispose();
+
+        try
+        {
+            await _shutdownCts.CancelAsync();
+        }
+        catch (ObjectDisposedException)
+        {
+            return;
+        }
 
         if (_loopTask is not { } loopTask)
             return;
@@ -106,69 +146,214 @@ public sealed class AuthSessionMonitor : IHostedService, IDisposable
         if (Interlocked.Exchange(ref _disposed, 1) != 0)
             return;
 
-        _pocketBase.AuthStore.OnChange -= OnAuthStoreChanged;
+        Interlocked.Exchange(ref _authStoreSubscription, null)?.Dispose();
         _shutdownCts.Cancel();
         _shutdownCts.Dispose();
         _sessionGate.Dispose();
     }
 
-    private void OnAuthStoreChanged(object? sender, AuthStoreEvent e)
+    private void OnAuthStoreChanged(string token, RecordModel? model)
     {
-        UpdateState(e.Token, e.Model);
+        if (Volatile.Read(ref _disposed) != 0)
+            return;
+
+        // AuthStore.Clear() is also invoked by the SDK transport (e.g. AutoClearAuthStore
+        // on 401 responses) while a refresh call is in flight. Only a Save result from the
+        // refresh operation itself should be treated as originating from the refresh.
+        var isClearedState = token.Length == 0 && model is null;
+        var fromRefresh =
+            !isClearedState && ReferenceEquals(ActiveRefreshOrigin.Value, _refreshOrigin);
+        UpdateState(token, model, fromRefresh);
     }
 
-    private void UpdateState(string? token, IBaseModel? model)
+    private void UpdateState(string? token, RecordModel? model, bool fromRefresh)
     {
         bool wasAuthenticated;
         bool isAuthenticated;
+        bool redirectAfterLogout = false;
+        bool restoreAcceptedSession = false;
+        bool clearRejectedRefresh = false;
+        string? acceptedToken = null;
+        RecordModel? acceptedRecord = null;
+        CancellationTokenSource? refreshCancellation = null;
 
         lock (_stateLock)
         {
             wasAuthenticated = _authenticated;
-            _token = token;
-            _principalKind = GetPrincipalKind(model);
+            var now = _timeProvider.GetUtcNow();
 
-            DateTimeOffset? expiresAt = null;
-            if (
-                _principalKind is not null
-                && AuthTokenHelper.TryGetExpiry(token, out var parsedExpiry)
-                && parsedExpiry > _timeProvider.GetUtcNow()
-            )
+            if (_refreshInProgress && fromRefresh && _refreshInvalidated)
             {
-                expiresAt = parsedExpiry;
+                // A late Save from a canceled/superseded refresh must not replace a newer
+                // external session (or revive a session the user has already been signed out of).
+                restoreAcceptedSession = _refreshAcceptedToken is not null;
+                acceptedToken = _refreshAcceptedToken;
+                acceptedRecord = _refreshAcceptedRecord;
+                clearRejectedRefresh = !restoreAcceptedSession;
+                isAuthenticated = _authenticated;
+            }
+            else
+            {
+                _token = token;
+                _principalKind = GetPrincipalKind(model);
+                _expiresAt = null;
+
+                if (
+                    _principalKind is not null
+                    && AuthTokenHelper.TryGetExpiry(token, out var parsedExpiry)
+                    && parsedExpiry > now
+                )
+                {
+                    _expiresAt = parsedExpiry;
+                }
+
+                _authenticated = _expiresAt is not null;
+                isAuthenticated = _authenticated;
+                _stateVersion++;
+
+                if (isAuthenticated)
+                {
+                    _consecutiveRefreshFailures = 0;
+                    _nextRefreshAttemptAt = DateTimeOffset.MinValue;
+                }
+
+                if (_refreshInProgress && !fromRefresh)
+                {
+                    // Any external store mutation while a refresh is in flight makes the
+                    // refresh response stale. Remember the replacement session (if any) so
+                    // a late Save can be rolled back or rejected.
+                    _refreshInvalidated = true;
+
+                    if (wasAuthenticated && !isAuthenticated)
+                        _refreshClearedStore = true;
+
+                    if (isAuthenticated)
+                    {
+                        _refreshAcceptedToken = token;
+                        _refreshAcceptedRecord = model;
+                    }
+                    else
+                    {
+                        _refreshAcceptedToken = null;
+                        _refreshAcceptedRecord = null;
+                    }
+
+                    refreshCancellation = _refreshCancellation;
+                }
+                else if (!_refreshInProgress && wasAuthenticated && !isAuthenticated)
+                {
+                    redirectAfterLogout = true;
+                }
+            }
+        }
+
+        if (refreshCancellation is not null)
+        {
+            try
+            {
+                refreshCancellation.Cancel();
+            }
+            catch (ObjectDisposedException) { }
+        }
+
+        if (restoreAcceptedSession)
+        {
+            var previousOrigin = ActiveRefreshOrigin.Value;
+            ActiveRefreshOrigin.Value = null;
+            try
+            {
+                var authStore = _pocketBaseClient.AuthStore;
+                if (string.Equals(authStore.Token, token ?? string.Empty, StringComparison.Ordinal))
+                {
+                    authStore.Save(acceptedToken, acceptedRecord);
+                }
+            }
+            finally
+            {
+                ActiveRefreshOrigin.Value = previousOrigin;
             }
 
-            _expiresAt = expiresAt;
-            _authenticated = expiresAt is not null;
-            isAuthenticated = _authenticated;
+            return;
+        }
 
-            if (isAuthenticated)
+        if (clearRejectedRefresh)
+        {
+            var previousOrigin = ActiveRefreshOrigin.Value;
+            ActiveRefreshOrigin.Value = null;
+            try
             {
-                _consecutiveRefreshFailures = 0;
-                _nextRefreshAttemptAt = DateTimeOffset.MinValue;
+                ClearAuthStore();
             }
+            finally
+            {
+                ActiveRefreshOrigin.Value = previousOrigin;
+            }
+
+            return;
         }
 
         if (!wasAuthenticated && isAuthenticated)
         {
             _activityMonitor.Touch();
         }
-        else if (wasAuthenticated && !isAuthenticated)
+        else if (redirectAfterLogout)
         {
-            RedirectAfterExternalLogout();
+            QueueExternalLogoutRedirect();
         }
     }
 
-    private void RedirectAfterExternalLogout()
+    private void QueueExternalLogoutRedirect()
     {
         if (Volatile.Read(ref _disposed) != 0)
             return;
 
-        _navigationService
-            .NavigateToLoginAsync()
+        RedirectAfterExternalLogoutAsync()
             .SafeFireAndForget(exception =>
                 _logger.LogError(exception, "Failed to redirect to the login view after logout")
             );
+    }
+
+    private async Task RedirectAfterExternalLogoutAsync()
+    {
+        try
+        {
+            await _sessionGate.WaitAsync(_shutdownCts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        catch (ObjectDisposedException)
+        {
+            return;
+        }
+
+        try
+        {
+            if (Volatile.Read(ref _disposed) != 0)
+                return;
+
+            lock (_stateLock)
+            {
+                if (IsAuthenticatedCoreLocked())
+                    return;
+            }
+
+            try
+            {
+                await _navigationService.NavigateToLoginAsync(_shutdownCts.Token);
+            }
+            catch (OperationCanceledException) when (_shutdownCts.IsCancellationRequested) { }
+        }
+        finally
+        {
+            try
+            {
+                _sessionGate.Release();
+            }
+            catch (ObjectDisposedException) { }
+            catch (SemaphoreFullException) { }
+        }
     }
 
     private async Task RunLoopAsync(CancellationToken cancellationToken)
@@ -208,7 +393,8 @@ public sealed class AuthSessionMonitor : IHostedService, IDisposable
                     _token,
                     _principalKind,
                     _expiresAt,
-                    _nextRefreshAttemptAt
+                    _nextRefreshAttemptAt,
+                    _stateVersion
                 );
             }
 
@@ -227,9 +413,16 @@ public sealed class AuthSessionMonitor : IHostedService, IDisposable
                         "Authentication token is no longer valid; returning to the login view"
                     );
                     await EndSessionAsync(
-                        "Your session has expired. Please sign in again.",
-                        cancellationToken
+                        ExpiredSessionMessage,
+                        cancellationToken,
+                        snapshot.Version
                     );
+                }
+                else
+                {
+                    // Remove stale/expired/malformed auth state even when the SDK considers
+                    // it invalid and therefore would not clear it itself.
+                    ClearUnusableAuthStateIfNeeded(snapshot.Token, snapshot.Version);
                 }
 
                 return;
@@ -242,7 +435,7 @@ public sealed class AuthSessionMonitor : IHostedService, IDisposable
                     "User has been idle for {IdleDuration}; signing out",
                     idleDuration
                 );
-                await EndSessionAsync("You were signed out due to inactivity.", cancellationToken);
+                await EndSessionAsync(IdleSessionMessage, cancellationToken, snapshot.Version);
                 return;
             }
 
@@ -257,9 +450,10 @@ public sealed class AuthSessionMonitor : IHostedService, IDisposable
                 && hasRecentActivity
                 && refreshAllowed
                 && snapshot.Kind is { } principalKind
+                && snapshot.Token is { Length: > 0 } token
             )
             {
-                await RefreshAsync(principalKind, cancellationToken);
+                await RefreshAsync(principalKind, token, snapshot.Version, cancellationToken);
             }
         }
         finally
@@ -270,54 +464,251 @@ public sealed class AuthSessionMonitor : IHostedService, IDisposable
 
     private async Task RefreshAsync(
         AuthPrincipalKind principalKind,
+        string expectedToken,
+        long expectedStateVersion,
         CancellationToken cancellationToken
     )
     {
+        if (
+            !string.Equals(
+                _pocketBaseClient.AuthStore.Token,
+                expectedToken,
+                StringComparison.Ordinal
+            )
+        )
+        {
+            _logger.LogDebug(
+                "Skipping {PrincipalKind} token refresh because the auth store changed",
+                principalKind
+            );
+            return;
+        }
+
+        lock (_stateLock)
+        {
+            if (
+                _refreshInProgress
+                || _stateVersion != expectedStateVersion
+                || !IsAuthenticatedCoreLocked()
+                || _principalKind != principalKind
+            )
+            {
+                _logger.LogDebug(
+                    "Skipping {PrincipalKind} token refresh because the session changed",
+                    principalKind
+                );
+                return;
+            }
+        }
+
         _logger.LogInformation("Refreshing {PrincipalKind} authentication token", principalKind);
+
+        using var refreshCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var origin = new RefreshOrigin();
+        lock (_stateLock)
+        {
+            _refreshCancellation = refreshCts;
+            _refreshOrigin = origin;
+            _refreshInProgress = true;
+            _refreshInvalidated = false;
+            _refreshClearedStore = false;
+            _refreshAcceptedToken = null;
+            _refreshAcceptedRecord = null;
+        }
 
         try
         {
-            if (principalKind == AuthPrincipalKind.Admin)
+            RecordAuthResponse<RecordModel> response;
+            var previousOrigin = ActiveRefreshOrigin.Value;
+            ActiveRefreshOrigin.Value = origin;
+            try
             {
-                var result = await _pocketBase.Admin.RefreshAsync(
-                    cancellationToken: cancellationToken
-                );
-
-                if (result.IsSuccess && !string.IsNullOrWhiteSpace(result.Value?.Token))
+                if (principalKind == AuthPrincipalKind.Admin)
                 {
-                    OnRefreshSucceeded(principalKind);
-                    return;
+                    response = await _pocketBaseClient.SuperUsers.AuthRefreshAsync(
+                        cancellationToken: refreshCts.Token
+                    );
+                }
+                else
+                {
+                    response = await _pocketBaseClient.Users.AuthRefreshAsync(
+                        cancellationToken: refreshCts.Token
+                    );
+                }
+            }
+            finally
+            {
+                ActiveRefreshOrigin.Value = previousOrigin;
+            }
+
+            bool invalidated;
+            bool authenticated;
+            bool principalMatches;
+            bool tokenMatchesStore;
+            lock (_stateLock)
+            {
+                invalidated = _refreshInvalidated;
+                authenticated = IsAuthenticatedCoreLocked();
+                principalMatches = _principalKind == principalKind;
+                tokenMatchesStore =
+                    !string.IsNullOrWhiteSpace(response.Token)
+                    && string.Equals(
+                        _pocketBaseClient.AuthStore.Token,
+                        response.Token,
+                        StringComparison.Ordinal
+                    );
+            }
+
+            if (invalidated)
+            {
+                if (authenticated)
+                {
+                    _logger.LogInformation(
+                        "Refreshing {PrincipalKind} authentication token was superseded by a newer session",
+                        principalKind
+                    );
+                }
+                else
+                {
+                    _logger.LogInformation(
+                        "Authentication refresh for {PrincipalKind} stopped after the session was cleared",
+                        principalKind
+                    );
                 }
 
-                await OnRefreshFailedAsync(result, principalKind, cancellationToken);
+                return;
             }
-            else
+
+            if (!authenticated || !principalMatches || !tokenMatchesStore)
             {
-                var result = await _pocketBase.User.RefreshAsync(
-                    cancellationToken: cancellationToken
+                _logger.LogWarning(
+                    "Authentication refresh for {PrincipalKind} did not produce a usable session",
+                    principalKind
                 );
-
-                if (result.IsSuccess && !string.IsNullOrWhiteSpace(result.Value?.Token))
-                {
-                    OnRefreshSucceeded(principalKind);
-                    return;
-                }
-
-                await OnRefreshFailedAsync(result, principalKind, cancellationToken);
+                await EndSessionAsync(ExpiredSessionMessage, cancellationToken);
+                return;
             }
+
+            OnRefreshSucceeded(principalKind);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
         }
+        catch (OperationCanceledException)
+        {
+            bool invalidated;
+            bool authenticated;
+            lock (_stateLock)
+            {
+                invalidated = _refreshInvalidated;
+                authenticated = IsAuthenticatedCoreLocked();
+            }
+
+            if (invalidated)
+            {
+                _logger.LogInformation(
+                    "Authentication refresh for {PrincipalKind} was canceled because the auth state changed (authenticated: {Authenticated})",
+                    principalKind,
+                    authenticated
+                );
+            }
+            else
+            {
+                _logger.LogWarning(
+                    "Authentication refresh for {PrincipalKind} was canceled",
+                    principalKind
+                );
+                ScheduleRefreshRetry(principalKind);
+            }
+        }
+        catch (PocketBaseException exception)
+        {
+            bool invalidated;
+            bool authenticated;
+            lock (_stateLock)
+            {
+                invalidated = _refreshInvalidated;
+                authenticated = IsAuthenticatedCoreLocked();
+            }
+
+            if (invalidated && authenticated)
+            {
+                _logger.LogInformation(
+                    "Ignoring {PrincipalKind} refresh failure (status {Status}) because a newer session is active",
+                    principalKind,
+                    exception.Status
+                );
+            }
+            else if (invalidated && !IsAuthenticationFailure(exception.Status))
+            {
+                _logger.LogInformation(
+                    "Authentication refresh for {PrincipalKind} stopped after the session was cleared (status {Status})",
+                    principalKind,
+                    exception.Status
+                );
+            }
+            else
+            {
+                await OnRefreshFailedAsync(exception, principalKind, cancellationToken);
+            }
+        }
         catch (Exception exception)
         {
-            _logger.LogWarning(
-                exception,
-                "Authentication refresh for {PrincipalKind} threw an exception",
-                principalKind
-            );
-            ScheduleRefreshRetry(principalKind);
+            bool invalidated;
+            bool authenticated;
+            lock (_stateLock)
+            {
+                invalidated = _refreshInvalidated;
+                authenticated = IsAuthenticatedCoreLocked();
+            }
+
+            if (invalidated && authenticated)
+            {
+                _logger.LogWarning(
+                    exception,
+                    "Ignoring {PrincipalKind} refresh error because a newer session is active",
+                    principalKind
+                );
+            }
+            else if (invalidated)
+            {
+                _logger.LogInformation(
+                    exception,
+                    "Authentication refresh for {PrincipalKind} stopped after the session was cleared",
+                    principalKind
+                );
+            }
+            else
+            {
+                _logger.LogWarning(
+                    exception,
+                    "Authentication refresh for {PrincipalKind} threw an exception",
+                    principalKind
+                );
+                ScheduleRefreshRetry(principalKind);
+            }
+        }
+        finally
+        {
+            bool redirectAfterLogout = false;
+            lock (_stateLock)
+            {
+                _refreshCancellation = null;
+                _refreshOrigin = null;
+                _refreshInProgress = false;
+
+                if (_refreshClearedStore && !IsAuthenticatedCoreLocked())
+                    redirectAfterLogout = true;
+
+                _refreshInvalidated = false;
+                _refreshClearedStore = false;
+                _refreshAcceptedToken = null;
+                _refreshAcceptedRecord = null;
+            }
+
+            if (redirectAfterLogout && !cancellationToken.IsCancellationRequested)
+                QueueExternalLogoutRedirect();
         }
     }
 
@@ -336,34 +727,31 @@ public sealed class AuthSessionMonitor : IHostedService, IDisposable
     }
 
     private async Task OnRefreshFailedAsync(
-        ResultBase result,
+        PocketBaseException exception,
         AuthPrincipalKind principalKind,
         CancellationToken cancellationToken
     )
     {
-        var reasons = string.Join(
-            Environment.NewLine,
-            result.Errors.Select(error => error.Message)
-        );
+        var status = exception.Status;
+        var message = exception.Message;
 
-        if (IsAuthenticationFailure(result))
+        if (IsAuthenticationFailure(status))
         {
             _logger.LogWarning(
-                "Authentication refresh for {PrincipalKind} was rejected: {Reasons}",
+                "Authentication refresh for {PrincipalKind} was rejected (status {Status}): {Reasons}",
                 principalKind,
-                reasons
+                status,
+                message
             );
-            await EndSessionAsync(
-                "Your session has expired. Please sign in again.",
-                cancellationToken
-            );
+            await EndSessionAsync(ExpiredSessionMessage, cancellationToken);
             return;
         }
 
         _logger.LogWarning(
-            "Authentication refresh for {PrincipalKind} failed: {Reasons}",
+            "Authentication refresh for {PrincipalKind} failed (status {Status}): {Reasons}",
             principalKind,
-            reasons
+            status,
+            message
         );
         ScheduleRefreshRetry(principalKind);
     }
@@ -390,28 +778,99 @@ public sealed class AuthSessionMonitor : IHostedService, IDisposable
         );
     }
 
-    private async Task EndSessionAsync(string? toastMessage, CancellationToken cancellationToken)
+    private async Task EndSessionAsync(
+        string? toastMessage,
+        CancellationToken cancellationToken,
+        long? expectedStateVersion = null
+    )
     {
+        string? tokenToEnd;
         lock (_stateLock)
         {
+            if (expectedStateVersion is { } expectedVersion && _stateVersion != expectedVersion)
+            {
+                return;
+            }
+
+            tokenToEnd = _token;
             ResetSessionStateCore();
+
+            if (_refreshInProgress)
+            {
+                // This logout is already handled here; do not schedule a second external
+                // logout redirect when the refresh unwinds and allow no stale accepted session.
+                _refreshClearedStore = false;
+                _refreshAcceptedToken = null;
+                _refreshAcceptedRecord = null;
+            }
         }
 
-        var authStore = _pocketBase.AuthStore;
-        if (authStore.Token is not null || authStore.Model is not null)
+        var authStore = _pocketBaseClient.AuthStore;
+        if (!string.Equals(authStore.Token, tokenToEnd ?? string.Empty, StringComparison.Ordinal))
         {
-            authStore.Clear();
+            // The store was replaced by a newer login while this session was ending.
+            return;
         }
+
+        ClearAuthStore();
+
+        if (IsAuthenticated || Volatile.Read(ref _disposed) != 0)
+            return;
 
         if (!string.IsNullOrWhiteSpace(toastMessage))
         {
-            await Dispatcher.UIThread.InvokeAsync(() =>
+            try
             {
-                _ = Toast.Show(new ToastOptions(toastMessage));
-            });
+                await Dispatcher.UIThread.InvokeAsync(() =>
+                {
+                    _ = Toast.Show(new ToastOptions(toastMessage));
+                });
+            }
+            catch (Exception exception)
+            {
+                _logger.LogWarning(exception, "Failed to display the session notification");
+            }
         }
 
+        if (IsAuthenticated || Volatile.Read(ref _disposed) != 0)
+            return;
+
         await _navigationService.NavigateToLoginAsync(cancellationToken);
+    }
+
+    private void ClearUnusableAuthStateIfNeeded(string? expectedToken, long expectedStateVersion)
+    {
+        var authStore = _pocketBaseClient.AuthStore;
+        if (authStore.Token.Length == 0 && authStore.Record is null)
+            return;
+
+        lock (_stateLock)
+        {
+            if (
+                _stateVersion != expectedStateVersion
+                || IsAuthenticatedCoreLocked()
+                || !string.Equals(
+                    authStore.Token,
+                    expectedToken ?? string.Empty,
+                    StringComparison.Ordinal
+                )
+            )
+            {
+                return;
+            }
+        }
+
+        _logger.LogInformation("Clearing unusable authentication state");
+        ClearAuthStore();
+    }
+
+    private void ClearAuthStore()
+    {
+        var authStore = _pocketBaseClient.AuthStore;
+        if (authStore.Token.Length == 0 && authStore.Record is null)
+            return;
+
+        authStore.Clear();
     }
 
     private void ResetSessionStateCore()
@@ -422,37 +881,33 @@ public sealed class AuthSessionMonitor : IHostedService, IDisposable
         _authenticated = false;
         _consecutiveRefreshFailures = 0;
         _nextRefreshAttemptAt = DateTimeOffset.MinValue;
+        _stateVersion++;
     }
 
-    private static AuthPrincipalKind? GetPrincipalKind(IBaseModel? model) =>
-        model switch
+    private bool IsAuthenticatedCoreLocked() =>
+        _authenticated
+        && _principalKind is not null
+        && _expiresAt is { } expiresAt
+        && expiresAt > _timeProvider.GetUtcNow();
+
+    private static AuthPrincipalKind? GetPrincipalKind(RecordModel? model) =>
+        model?.CollectionName switch
         {
-            AdminModel => AuthPrincipalKind.Admin,
-            UserModel => AuthPrincipalKind.User,
+            PocketBaseCollections.System.SuperUsers => AuthPrincipalKind.Admin,
+            PocketBaseCollections.Users => AuthPrincipalKind.User,
             _ => null,
         };
 
-    private static bool IsAuthenticationFailure(ResultBase result)
-    {
-        foreach (var error in result.Errors)
-        {
-            if (
-                PocketBaseErrorHelper.TryGetStatusCode(error, out var statusCode)
-                && statusCode is 401 or 403 or 404
-            )
-            {
-                return true;
-            }
-        }
+    private static bool IsAuthenticationFailure(int status) => status is 401 or 403 or 404;
 
-        return false;
-    }
+    private sealed class RefreshOrigin;
 
     private readonly record struct SessionSnapshot(
         string? Token,
         AuthPrincipalKind? Kind,
         DateTimeOffset? ExpiresAt,
-        DateTimeOffset NextRefreshAttemptAt
+        DateTimeOffset NextRefreshAttemptAt,
+        long Version
     )
     {
         public bool WasAuthenticated => Kind is not null && ExpiresAt is not null;

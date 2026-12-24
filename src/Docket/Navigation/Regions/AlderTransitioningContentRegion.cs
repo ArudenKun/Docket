@@ -96,9 +96,5 @@ public class AlderTransitioningContentRegion
         base.Dispose();
         _previousContext = null;
         _context.Selected = null;
-        RegionControlAccessor.ExecuteOn(control =>
-        {
-            control.Content = null;
-        });
     }
 }

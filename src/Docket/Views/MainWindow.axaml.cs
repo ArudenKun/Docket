@@ -1,11 +1,13 @@
 ﻿using System.Diagnostics;
 using AsyncNavigation.Abstractions;
-using Avalonia.Interactivity;
 using Docket.Authentication;
 using Docket.Navigation.Regions;
 using Docket.ViewModels;
 using Microsoft.Extensions.Logging;
-using ReactiveMarbles.Extensions.Hosting.Avalonia;
+using ReactiveUI.Hosting.Extensions.Avalonia;
+using ReactiveUI.Primitives;
+using ReactiveUI.Primitives.Disposables;
+using ReactiveUI.Primitives.Signals;
 
 namespace Docket.Views;
 
@@ -14,7 +16,6 @@ public partial class MainWindow : DocketReactiveWindow<MainWindowViewModel>, IAv
 {
     private readonly IRegionManager _regionManager;
     private readonly UserActivityMonitor _activityMonitor;
-    private IDisposable? _activitySubscription;
 
     public MainWindow(
         MainWindowViewModel viewModel,
@@ -28,27 +29,16 @@ public partial class MainWindow : DocketReactiveWindow<MainWindowViewModel>, IAv
         InitializeComponent();
     }
 
-    protected override async void OnLoaded(RoutedEventArgs e)
+    protected override void Bind(MultipleDisposable disposables)
     {
-        base.OnLoaded(e);
+        _activityMonitor.Attach(this).DisposeWith(disposables);
 
-        _activitySubscription ??= _activityMonitor.Attach(this);
-
-        try
-        {
-            await _regionManager.RequestNavigateAsync<MainView>(RegionId.MainWindow);
-        }
-        catch (Exception exception)
-        {
-            Logger.LogError(exception, "Error during navigation");
-            throw;
-        }
-    }
-
-    protected override void OnClosed(EventArgs e)
-    {
-        _activitySubscription?.Dispose();
-        _activitySubscription = null;
-        base.OnClosed(e);
+        _regionManager
+            .RequestNavigateAsync<MainView>(RegionId.MainWindow)
+            .ToSignal()
+            .Take(1)
+            .OnCleanup(() => Logger.LogInformation("Finished navigation of MainView"))
+            .SubscribeSafeErrors(ex => Logger.LogError(ex, "Error Navigating to MainView"))
+            .DisposeWith(disposables);
     }
 }

@@ -1,7 +1,6 @@
 ﻿using Alder.Avalonia.Controls;
 using AsyncNavigation.Abstractions;
 using Avalonia;
-using Avalonia.Controls;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using ReactiveUI;

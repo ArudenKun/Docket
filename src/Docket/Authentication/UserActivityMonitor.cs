@@ -1,10 +1,11 @@
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using ReactiveUI.Primitives.Disposables;
+using Volo.Abp.DependencyInjection;
 
 namespace Docket.Authentication;
 
-public sealed class UserActivityMonitor
+public sealed class UserActivityMonitor : ISingletonDependency
 {
     private readonly TimeProvider _timeProvider;
     private long _lastActivityUtcTicks;
@@ -66,7 +67,7 @@ public sealed class UserActivityMonitor
             handledEventsToo: true
         );
 
-        return new ActionDisposable(() =>
+        return Scope.Create(() =>
         {
             element.RemoveHandler(InputElement.PointerMovedEvent, pointerHandler);
             element.RemoveHandler(InputElement.PointerPressedEvent, pointerHandler);

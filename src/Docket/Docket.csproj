@@ -34,7 +34,6 @@
       <PrivateAssets Condition="'$(Configuration)' != 'Debug'">All</PrivateAssets>
     </PackageReference>
     <PackageReference Include="Configuration.Writable" Version="0.9.1" />
-    <PackageReference Include="CP.Extensions.Hosting.ReactiveUI.Avalonia" Version="7.1.0" />
     <PackageReference Include="DisposableGenerator" Version="1.0.0">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
@@ -43,8 +42,9 @@
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
-    <PackageReference Include="PocketBaseSharp" Version="1.1.0" />
-    <PackageReference Include="ReactiveUI.Primitives.Async" Version="11.1.0" />
+    <PackageReference Include="HotAvalonia" Version="3.1.5" />
+    <PackageReference Include="ReactiveUI.Hosting.Extensions.ReactiveUI.Avalonia" Version="8.0.0" />
+    <PackageReference Include="ReactiveUI.Primitives.Async" Version="11.2.0" />
     <PackageReference Include="ReactiveUI.Primitives.Extensions" Version="6.0.0" />
     <PackageReference Include="RoccoZero.AsyncNavigation.Avalonia" Version="2.0.3" />
     <PackageReference Include="Serilog.Exceptions" Version="8.4.0" />
@@ -73,6 +73,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Folder Include="Services\" />
     <Folder Include="ViewModels\Pages\" />
   </ItemGroup>
 </Project>
