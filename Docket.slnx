@@ -3,4 +3,8 @@
     <Project Path="src/Docket.Core/Docket.Core.csproj" />
     <Project Path="src/Docket/Docket.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Docket.Core.Tests/Docket.Core.Tests.csproj" />
+    <Project Path="tests/Docket.Tests/Docket.Tests.csproj" />
+  </Folder>
 </Solution>

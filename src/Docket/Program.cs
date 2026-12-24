@@ -51,49 +51,7 @@ public static class Program
 
         try
         {
-            var builder = Host.CreateApplicationBuilder(args);
-
-            var containerBuilder = new ContainerBuilder();
-            var autofacResolver = containerBuilder.UseAutofacDependencyResolver();
-            containerBuilder.RegisterInstance(autofacResolver);
-
-            _ = AppLocator
-                .CurrentMutable.CreateReactiveUIBuilder()
-                .WithRegistration(static r => r.InitializeSplat())
-                .WithAvalonia()
-                .BuildApp();
-
-            builder.ConfigureContainer(new AbpAutofacServiceProviderFactory(containerBuilder));
-            builder.Services.AddObjectAccessor(containerBuilder);
-
-            builder.Services.AddSingleton(appPaths);
-            builder.Services.AddSerilog(
-                (sp, loggerConfiguration) =>
-                    loggerConfiguration
-                        .ReadFrom.Configuration(builder.Configuration)
-                        .ReadFrom.Services(sp)
-            );
-
-            // ABP registers AuthSessionMonitor as an IHostedService here. Avalonia's hosted
-            // service blocks in StartAsync for the UI lifetime, so application hosted services
-            // must be registered before ConfigureAvalonia() to actually start.
-            builder.Services.AddApplication<DocketModule>();
-
-            builder
-                .ConfigureAvalonia(avaloniaBuilder =>
-                    avaloniaBuilder
-                        .UseApplication(typeof(App))
-                        .UseWindow(typeof(MainWindow))
-                        .ConfigureAppBuilder(appBuilder =>
-                            appBuilder
-                                .UsePlatformDetect()
-                                .UseHotReload()
-                                .WithDeveloperTools()
-                                .LogToTrace()
-                        )
-                )
-                .UseAvaloniaLifetime(ShutdownMode.OnMainWindowClose);
-
+            var builder = CreateHostBuilder(args, appPaths, out var autofacResolver);
             var host = builder.Build();
             AsyncHelper.RunSync(host.InitializeAsync);
             var autofacRoot = host.Services.GetAutofacRoot();
@@ -110,6 +68,58 @@ public static class Program
         {
             Log.CloseAndFlush();
         }
+    }
+
+    public static HostApplicationBuilder CreateHostBuilder(
+        string[] args,
+        AppPaths appPaths,
+        out AutofacDependencyResolver autofacResolver
+    )
+    {
+        var builder = Host.CreateApplicationBuilder(args);
+
+        var containerBuilder = new ContainerBuilder();
+        autofacResolver = containerBuilder.UseAutofacDependencyResolver();
+        containerBuilder.RegisterInstance(autofacResolver);
+
+        _ = AppLocator
+            .CurrentMutable.CreateReactiveUIBuilder()
+            .WithRegistration(static r => r.InitializeSplat())
+            .WithAvalonia()
+            .BuildApp();
+
+        builder.ConfigureContainer(new AbpAutofacServiceProviderFactory(containerBuilder));
+        builder.Services.AddObjectAccessor(containerBuilder);
+
+        builder.Services.AddSingleton(appPaths);
+        builder.Services.AddSerilog(
+            (sp, loggerConfiguration) =>
+                loggerConfiguration
+                    .ReadFrom.Configuration(builder.Configuration)
+                    .ReadFrom.Services(sp)
+        );
+
+        // ABP registers AuthSessionMonitor as an IHostedService here. Avalonia's hosted
+        // service blocks in StartAsync for the UI lifetime, so application hosted services
+        // must be registered before ConfigureAvalonia() to actually start.
+        builder.Services.AddApplication<DocketModule>();
+
+        builder
+            .ConfigureAvalonia(avaloniaBuilder =>
+                avaloniaBuilder
+                    .UseApplication(typeof(App))
+                    .UseWindow(typeof(MainWindow))
+                    .ConfigureAppBuilder(appBuilder =>
+                        appBuilder
+                            .UsePlatformDetect()
+                            .UseHotReload()
+                            .WithDeveloperTools()
+                            .LogToTrace()
+                    )
+            )
+            .UseAvaloniaLifetime(ShutdownMode.OnMainWindowClose);
+
+        return builder;
     }
 
     // Avalonia configuration, don't remove; also used by visual designer.
