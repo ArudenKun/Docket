@@ -62,7 +62,12 @@ public sealed class AuthNavigationService : ISingletonDependency
         }
 
         if (IsShowingLogin())
+        {
+            _logger.LogDebug("Skipping navigation to the login view because it is already shown");
             return null;
+        }
+
+        _logger.LogInformation("Requesting navigation to the login view");
 
         try
         {
@@ -78,11 +83,19 @@ public sealed class AuthNavigationService : ISingletonDependency
                     result.Status
                 );
             }
+            else
+            {
+                _logger.LogInformation(
+                    "Navigation to the login view completed with status {Status}",
+                    result.Status
+                );
+            }
 
             return result;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
+            _logger.LogDebug("Navigation to the login view was canceled");
             throw;
         }
         catch (Exception exception)

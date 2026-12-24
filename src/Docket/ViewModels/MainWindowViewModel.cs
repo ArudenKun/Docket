@@ -3,10 +3,8 @@ using Docket.Navigation.Regions;
 using Docket.Views;
 using Microsoft.Extensions.Logging;
 using ReactiveUI.Primitives;
-using ReactiveUI.Primitives.Async.Helpers;
 using ReactiveUI.Primitives.Disposables;
-using ReactiveUI.Primitives.Extensions;
-using ReactiveUI.SourceGenerators;
+using ReactiveUI.Primitives.Signals;
 using Volo.Abp.DependencyInjection;
 
 namespace Docket.ViewModels;
@@ -20,6 +18,13 @@ public partial class MainWindowViewModel : ViewModel, ISingletonDependency
 
     protected IRegionManager RegionManager { get; }
 
-    [Reactive]
-    public partial string Greeting { get; set; } = "Welcome to Avalonia!";
+    protected override void Bind(MultipleDisposable disposables)
+    {
+        RegionManager
+            .RequestNavigateAsync<MainView>(RegionId.MainWindow)
+            .ToSignal()
+            .Take(1)
+            .SubscribeSafeErrors(ex => Logger.LogError(ex, "Error Navigating to MainView"))
+            .DisposeWith(disposables);
+    }
 }

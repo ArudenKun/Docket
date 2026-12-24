@@ -14,16 +14,10 @@ namespace Docket.Views;
 [DebuggerDisplay("Title = {Title,nq}")]
 public partial class MainWindow : DocketReactiveWindow<MainWindowViewModel>, IAvaloniaShell
 {
-    private readonly IRegionManager _regionManager;
     private readonly UserActivityMonitor _activityMonitor;
 
-    public MainWindow(
-        MainWindowViewModel viewModel,
-        IRegionManager regionManager,
-        UserActivityMonitor activityMonitor
-    )
+    public MainWindow(MainWindowViewModel viewModel, UserActivityMonitor activityMonitor)
     {
-        _regionManager = regionManager;
         _activityMonitor = activityMonitor;
         ViewModel = viewModel;
         InitializeComponent();
@@ -32,13 +26,5 @@ public partial class MainWindow : DocketReactiveWindow<MainWindowViewModel>, IAv
     protected override void Bind(MultipleDisposable disposables)
     {
         _activityMonitor.Attach(this).DisposeWith(disposables);
-
-        _regionManager
-            .RequestNavigateAsync<MainView>(RegionId.MainWindow)
-            .ToSignal()
-            .Take(1)
-            .OnCleanup(() => Logger.LogInformation("Finished navigation of MainView"))
-            .SubscribeSafeErrors(ex => Logger.LogError(ex, "Error Navigating to MainView"))
-            .DisposeWith(disposables);
     }
 }

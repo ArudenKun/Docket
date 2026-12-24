@@ -59,12 +59,12 @@ public partial class LoginViewModel : NavigationViewModel
     } = AuthPrincipalKind.User;
 
     public string AuthTypeDescription =>
-        SelectedAuthType == AuthPrincipalKind.Admin
+        SelectedAuthType == AuthPrincipalKind.SuperUser
             ? "Sign in with your administrator account."
             : "Sign in with your user account.";
 
     public string EmailPlaceholder =>
-        SelectedAuthType == AuthPrincipalKind.Admin ? "admin@example.com" : "user@example.com";
+        SelectedAuthType == AuthPrincipalKind.SuperUser ? "admin@example.com" : "user@example.com";
 
     public string SelectedAuthTypeKey
     {
@@ -170,20 +170,38 @@ public partial class LoginViewModel : NavigationViewModel
     }
 
     [ReactiveCommand(CanExecute = nameof(_canLogin))]
-    private Task Login() =>
-        SetBusyAsync(
-            async cancellationToken =>
+    private Task Login()
+    {
+        if (
+            IsBusy
+            || HasErrors
+            || string.IsNullOrWhiteSpace(EmailAddress)
+            || string.IsNullOrWhiteSpace(Password)
+        )
+        {
+            Logger.LogDebug(
+                "Ignoring sign in request because validation or busy state prevents it"
+            );
+            return Task.CompletedTask;
+        }
+
+        return SetBusyAsync(
+            async ct =>
             {
                 LoginError = null;
+                Logger.LogInformation(
+                    "Sign in attempt started for {PrincipalKind}",
+                    SelectedAuthType
+                );
 
                 try
                 {
-                    if (SelectedAuthType == AuthPrincipalKind.Admin)
+                    if (SelectedAuthType == AuthPrincipalKind.SuperUser)
                     {
                         await PocketBaseClient.SuperUsers.AuthWithPasswordAsync(
                             EmailAddress.Trim(),
-                            Password,
-                            cancellationToken: cancellationToken
+                            Password.Trim(),
+                            cancellationToken: ct
                         );
                     }
                     else
@@ -191,17 +209,47 @@ public partial class LoginViewModel : NavigationViewModel
                         await PocketBaseClient.Users.AuthWithPasswordAsync(
                             EmailAddress.Trim(),
                             Password,
-                            cancellationToken: cancellationToken
+                            cancellationToken: ct
                         );
                     }
 
-                    await RegionManager.RequestNavigateAsync<MainView>(
+                    Logger.LogInformation(
+                        "Sign in succeeded for {PrincipalKind}; requesting navigation to MainView",
+                        SelectedAuthType
+                    );
+
+                    var navigationResult = await RegionManager.RequestNavigateAsync<MainView>(
                         RegionId.MainWindow,
-                        cancellationToken: cancellationToken
+                        cancellationToken: ct
+                    );
+
+                    if (navigationResult is not { IsSuccessful: true })
+                    {
+                        if (ct.IsCancellationRequested)
+                            ct.ThrowIfCancellationRequested();
+
+                        Logger.LogWarning(
+                            "Navigation to MainView after sign in failed for {PrincipalKind} with status {Status}",
+                            SelectedAuthType,
+                            navigationResult.Status
+                        );
+                        ShowLoginError(
+                            "Sign in succeeded, but the main view could not be opened. Please try again."
+                        );
+                        return;
+                    }
+
+                    Logger.LogInformation(
+                        "Navigation to MainView after sign in succeeded for {PrincipalKind}",
+                        SelectedAuthType
                     );
                 }
-                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                catch (OperationCanceledException) when (ct.IsCancellationRequested)
                 {
+                    Logger.LogInformation(
+                        "Sign in for {PrincipalKind} was canceled",
+                        SelectedAuthType
+                    );
                     throw;
                 }
                 catch (PocketBaseException ex)
@@ -210,7 +258,11 @@ public partial class LoginViewModel : NavigationViewModel
                 }
                 catch (Exception exception)
                 {
-                    LogException(exception, shouldCatch: true, shouldDisplay: false);
+                    Logger.LogError(
+                        exception,
+                        "Unexpected error during sign in for {PrincipalKind}",
+                        SelectedAuthType
+                    );
                     ShowLoginError(GetExceptionMessage(exception));
                 }
             },
@@ -218,13 +270,29 @@ public partial class LoginViewModel : NavigationViewModel
             BusyMode.IgnoreIfBusy,
             showException: false
         );
+    }
 
     private void HandleLoginFailure(PocketBaseException ex)
     {
         var message = ex.Message;
 
         if (!string.IsNullOrWhiteSpace(message))
-            Logger.LogWarning("Sign in failed: {Reasons}", message);
+        {
+            Logger.LogWarning(
+                "Sign in failed for {PrincipalKind} with status {Status}: {Reason}",
+                SelectedAuthType,
+                ex.Status,
+                message
+            );
+        }
+        else
+        {
+            Logger.LogWarning(
+                "Sign in failed for {PrincipalKind} with status {Status}",
+                SelectedAuthType,
+                ex.Status
+            );
+        }
 
         ShowLoginError(GetLoginFailureMessage(ex));
     }
@@ -233,7 +301,8 @@ public partial class LoginViewModel : NavigationViewModel
         ex.Status switch
         {
             400 or 401 or 403 => "Sign in failed. Please check your email address and password.",
-            502 or 503 or 504 => "Unable to reach the server. Check your connection and try again.",
+            0 or 502 or 503 or 504 =>
+                "Unable to reach the server. Check your connection and try again.",
             _ => "Sign in failed. Please try again.",
         };
 
@@ -246,14 +315,21 @@ public partial class LoginViewModel : NavigationViewModel
     {
         LoginError = message;
 
-        ToastHandle? toastHandle = null;
-        toastHandle = Toast.Show(
-            new ToastOptions(message)
-            {
-                ActionText = "Dismiss",
-                // ReSharper disable once AccessToModifiedClosure
-                Action = ReactiveCommand.Create(() => toastHandle?.Close()),
-            }
-        );
+        try
+        {
+            ToastHandle? toastHandle = null;
+            toastHandle = Toast.Show(
+                new ToastOptions(message)
+                {
+                    ActionText = "Dismiss",
+                    // ReSharper disable once AccessToModifiedClosure
+                    Action = ReactiveCommand.Create(() => toastHandle?.Close()),
+                }
+            );
+        }
+        catch (Exception exception)
+        {
+            Logger.LogWarning(exception, "Failed to display the login error notification");
+        }
     }
 }

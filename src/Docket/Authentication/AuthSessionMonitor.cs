@@ -90,6 +90,8 @@ public sealed class AuthSessionMonitor : IHostedService, IDisposable, ISingleton
         if (Interlocked.Exchange(ref _started, 1) != 0)
             return Task.CompletedTask;
 
+        _logger.LogInformation("Starting authentication session monitor");
+
         _authStoreSubscription = _pocketBaseClient.AuthStore.OnChange(OnAuthStoreChanged);
         UpdateState(
             _pocketBaseClient.AuthStore.Token,
@@ -108,6 +110,10 @@ public sealed class AuthSessionMonitor : IHostedService, IDisposable, ISingleton
         ClearUnusableAuthStateIfNeeded(token, version);
 
         _loopTask = RunLoopAsync(_shutdownCts.Token);
+        _logger.LogInformation(
+            "Authentication session monitor started (authenticated: {IsAuthenticated})",
+            IsAuthenticated
+        );
         return Task.CompletedTask;
     }
 
@@ -115,6 +121,8 @@ public sealed class AuthSessionMonitor : IHostedService, IDisposable, ISingleton
     {
         if (Interlocked.Exchange(ref _started, 0) == 0)
             return;
+
+        _logger.LogInformation("Stopping authentication session monitor");
 
         Interlocked.Exchange(ref _authStoreSubscription, null)?.Dispose();
 
@@ -138,7 +146,10 @@ public sealed class AuthSessionMonitor : IHostedService, IDisposable, ISingleton
         catch (Exception exception)
         {
             _logger.LogError(exception, "Authentication session monitor stopped with an error");
+            return;
         }
+
+        _logger.LogInformation("Authentication session monitor stopped");
     }
 
     public void Dispose()
@@ -163,6 +174,11 @@ public sealed class AuthSessionMonitor : IHostedService, IDisposable, ISingleton
         var isClearedState = token.Length == 0 && model is null;
         var fromRefresh =
             !isClearedState && ReferenceEquals(ActiveRefreshOrigin.Value, _refreshOrigin);
+        _logger.LogDebug(
+            "Authentication store change observed (cleared: {IsCleared}, fromRefresh: {FromRefresh})",
+            isClearedState,
+            fromRefresh
+        );
         UpdateState(token, model, fromRefresh);
     }
 
@@ -170,6 +186,10 @@ public sealed class AuthSessionMonitor : IHostedService, IDisposable, ISingleton
     {
         bool wasAuthenticated;
         bool isAuthenticated;
+        bool authStateChanged = false;
+        bool principalChanged = false;
+        AuthPrincipalKind? previousPrincipalKind;
+        AuthPrincipalKind? currentPrincipalKind = null;
         bool redirectAfterLogout = false;
         bool restoreAcceptedSession = false;
         bool clearRejectedRefresh = false;
@@ -180,6 +200,7 @@ public sealed class AuthSessionMonitor : IHostedService, IDisposable, ISingleton
         lock (_stateLock)
         {
             wasAuthenticated = _authenticated;
+            previousPrincipalKind = _principalKind;
             var now = _timeProvider.GetUtcNow();
 
             if (_refreshInProgress && fromRefresh && _refreshInvalidated)
@@ -209,6 +230,12 @@ public sealed class AuthSessionMonitor : IHostedService, IDisposable, ISingleton
 
                 _authenticated = _expiresAt is not null;
                 isAuthenticated = _authenticated;
+                currentPrincipalKind = _principalKind;
+                authStateChanged = wasAuthenticated != isAuthenticated;
+                principalChanged =
+                    wasAuthenticated
+                    && isAuthenticated
+                    && previousPrincipalKind != currentPrincipalKind;
                 _stateVersion++;
 
                 if (isAuthenticated)
@@ -247,6 +274,32 @@ public sealed class AuthSessionMonitor : IHostedService, IDisposable, ISingleton
             }
         }
 
+        if (authStateChanged)
+        {
+            if (isAuthenticated)
+            {
+                _logger.LogInformation(
+                    "Authentication session established for {PrincipalKind}",
+                    currentPrincipalKind
+                );
+            }
+            else
+            {
+                _logger.LogInformation(
+                    "Authentication session ended (previous principal: {PreviousPrincipalKind})",
+                    previousPrincipalKind
+                );
+            }
+        }
+        else if (principalChanged)
+        {
+            _logger.LogInformation(
+                "Authentication session principal changed from {PreviousPrincipalKind} to {PrincipalKind}",
+                previousPrincipalKind,
+                currentPrincipalKind
+            );
+        }
+
         if (refreshCancellation is not null)
         {
             try
@@ -258,6 +311,9 @@ public sealed class AuthSessionMonitor : IHostedService, IDisposable, ISingleton
 
         if (restoreAcceptedSession)
         {
+            _logger.LogDebug(
+                "Ignoring late refresh result because a newer authentication session is active"
+            );
             var previousOrigin = ActiveRefreshOrigin.Value;
             ActiveRefreshOrigin.Value = null;
             try
@@ -278,6 +334,9 @@ public sealed class AuthSessionMonitor : IHostedService, IDisposable, ISingleton
 
         if (clearRejectedRefresh)
         {
+            _logger.LogDebug(
+                "Ignoring late refresh result and clearing the authentication session"
+            );
             var previousOrigin = ActiveRefreshOrigin.Value;
             ActiveRefreshOrigin.Value = null;
             try
@@ -307,6 +366,7 @@ public sealed class AuthSessionMonitor : IHostedService, IDisposable, ISingleton
         if (Volatile.Read(ref _disposed) != 0)
             return;
 
+        _logger.LogInformation("Redirecting to the login view after an external logout");
         RedirectAfterExternalLogoutAsync()
             .SafeFireAndForget(exception =>
                 _logger.LogError(exception, "Failed to redirect to the login view after logout")
@@ -445,7 +505,21 @@ public sealed class AuthSessionMonitor : IHostedService, IDisposable, ISingleton
             var refreshDue = expiresAt - now <= _options.RefreshWindow;
             var refreshAllowed = now >= snapshot.NextRefreshAttemptAt;
 
-            if (
+            if (refreshDue && !hasRecentActivity && snapshot.Kind is { } inactiveKind)
+            {
+                _logger.LogDebug(
+                    "Skipping {PrincipalKind} authentication refresh because there has been no recent user activity",
+                    inactiveKind
+                );
+            }
+            else if (refreshDue && !refreshAllowed && snapshot.Kind is { } retryKind)
+            {
+                _logger.LogDebug(
+                    "Skipping {PrincipalKind} authentication refresh until the retry window opens",
+                    retryKind
+                );
+            }
+            else if (
                 refreshDue
                 && hasRecentActivity
                 && refreshAllowed
@@ -523,7 +597,7 @@ public sealed class AuthSessionMonitor : IHostedService, IDisposable, ISingleton
             ActiveRefreshOrigin.Value = origin;
             try
             {
-                if (principalKind == AuthPrincipalKind.Admin)
+                if (principalKind == AuthPrincipalKind.SuperUser)
                 {
                     response = await _pocketBaseClient.SuperUsers.AuthRefreshAsync(
                         cancellationToken: refreshCts.Token
@@ -809,9 +883,16 @@ public sealed class AuthSessionMonitor : IHostedService, IDisposable, ISingleton
         if (!string.Equals(authStore.Token, tokenToEnd ?? string.Empty, StringComparison.Ordinal))
         {
             // The store was replaced by a newer login while this session was ending.
+            _logger.LogDebug(
+                "Skipping session end because the authentication store was replaced by a newer login"
+            );
             return;
         }
 
+        _logger.LogInformation(
+            "Ending authentication session: {Reason}",
+            string.IsNullOrWhiteSpace(toastMessage) ? "Session ended" : toastMessage
+        );
         ClearAuthStore();
 
         if (IsAuthenticated || Volatile.Read(ref _disposed) != 0)
@@ -835,6 +916,7 @@ public sealed class AuthSessionMonitor : IHostedService, IDisposable, ISingleton
         if (IsAuthenticated || Volatile.Read(ref _disposed) != 0)
             return;
 
+        _logger.LogInformation("Navigating to the login view after ending the session");
         await _navigationService.NavigateToLoginAsync(cancellationToken);
     }
 
@@ -893,7 +975,7 @@ public sealed class AuthSessionMonitor : IHostedService, IDisposable, ISingleton
     private static AuthPrincipalKind? GetPrincipalKind(RecordModel? model) =>
         model?.CollectionName switch
         {
-            PocketBaseCollections.System.SuperUsers => AuthPrincipalKind.Admin,
+            PocketBaseCollections.System.SuperUsers => AuthPrincipalKind.SuperUser,
             PocketBaseCollections.Users => AuthPrincipalKind.User,
             _ => null,
         };

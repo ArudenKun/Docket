@@ -74,6 +74,11 @@ public static class Program
                         .ReadFrom.Services(sp)
             );
 
+            // ABP registers AuthSessionMonitor as an IHostedService here. Avalonia's hosted
+            // service blocks in StartAsync for the UI lifetime, so application hosted services
+            // must be registered before ConfigureAvalonia() to actually start.
+            builder.Services.AddApplication<DocketModule>();
+
             builder
                 .ConfigureAvalonia(avaloniaBuilder =>
                     avaloniaBuilder
@@ -88,8 +93,6 @@ public static class Program
                         )
                 )
                 .UseAvaloniaLifetime(ShutdownMode.OnMainWindowClose);
-
-            builder.Services.AddApplication<DocketModule>();
 
             var host = builder.Build();
             AsyncHelper.RunSync(host.InitializeAsync);

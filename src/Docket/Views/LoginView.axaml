@@ -43,7 +43,7 @@
                                               Mode=TwoWay}"
       >
         <alder:AlderSegmentItem Key="user" Content="User" />
-        <alder:AlderSegmentItem Key="admin" Content="Admin" />
+        <alder:AlderSegmentItem Key="superuser" Content="Admin" />
       </alder:AlderSegment>
 
       <StackPanel Spacing="6">

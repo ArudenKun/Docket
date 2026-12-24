@@ -2,19 +2,19 @@ namespace Docket.Authentication;
 
 public enum AuthPrincipalKind
 {
-    Admin,
+    SuperUser,
     User,
 }
 
 public static class AuthPrincipalKindExtensions
 {
-    public const string AdminKey = "admin";
+    public const string SuperUserKey = "superuser";
     public const string UserKey = "user";
 
     public static string ToKey(this AuthPrincipalKind kind) =>
         kind switch
         {
-            AuthPrincipalKind.Admin => AdminKey,
+            AuthPrincipalKind.SuperUser => SuperUserKey,
             AuthPrincipalKind.User => UserKey,
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
         };
@@ -22,7 +22,7 @@ public static class AuthPrincipalKindExtensions
     public static AuthPrincipalKind? FromKey(string? key) =>
         key switch
         {
-            AdminKey => AuthPrincipalKind.Admin,
+            SuperUserKey => AuthPrincipalKind.SuperUser,
             UserKey => AuthPrincipalKind.User,
             _ => null,
         };
