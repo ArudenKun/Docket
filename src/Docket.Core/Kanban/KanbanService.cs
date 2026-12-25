@@ -1,5 +1,7 @@
-﻿using AutoInterfaceAttributes;
+﻿using System.Text.Json;
+using AutoInterfaceAttributes;
 using Docket.Core.PocketBase.Filters;
+using Docket.Core.PocketBase.Models;
 using PocketBase.SDK.Abstractions;
 using Volo.Abp.DependencyInjection;
 using PbFileOptions = PocketBase.SDK.Abstractions.FileOptions;
@@ -51,16 +53,19 @@ internal sealed class KanbanService : IKanbanService, ISingletonDependency
             cancellationToken: cancellationToken
         );
 
-    public Task<KanbanLane> GetLaneAsync(
+    public async Task<KanbanLane> GetLaneAsync(
         string laneId,
         CancellationToken cancellationToken = default
     )
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(laneId);
 
-        return _pocketBaseClient
+        var record = await _pocketBaseClient
             .Collection(LanesCollection)
-            .GetOneAsync<KanbanLane>(laneId, cancellationToken: cancellationToken);
+            .GetOneAsync(laneId, cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+
+        return record.ToModel<KanbanLane>();
     }
 
     public async Task<KanbanLane> CreateLaneAsync(
@@ -82,13 +87,15 @@ internal sealed class KanbanService : IKanbanService, ISingletonDependency
             ["wip_limit"] = request.WipLimit,
         };
 
-        return await _pocketBaseClient
+        var record = await _pocketBaseClient
             .Collection(LanesCollection)
-            .CreateAsync<KanbanLane>(body, cancellationToken: cancellationToken)
+            .CreateAsync(body, cancellationToken: cancellationToken)
             .ConfigureAwait(false);
+
+        return record.ToModel<KanbanLane>();
     }
 
-    public Task<KanbanLane> UpdateLaneAsync(
+    public async Task<KanbanLane> UpdateLaneAsync(
         string laneId,
         UpdateLaneRequest request,
         CancellationToken cancellationToken = default
@@ -111,11 +118,14 @@ internal sealed class KanbanService : IKanbanService, ISingletonDependency
             body["wip_limit"] = request.WipLimit.Value;
 
         if (body.Count == 0)
-            return GetLaneAsync(laneId, cancellationToken);
+            return await GetLaneAsync(laneId, cancellationToken).ConfigureAwait(false);
 
-        return _pocketBaseClient
+        var record = await _pocketBaseClient
             .Collection(LanesCollection)
-            .UpdateAsync<KanbanLane>(laneId, body, cancellationToken: cancellationToken);
+            .UpdateAsync(laneId, body, cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+
+        return record.ToModel<KanbanLane>();
     }
 
     public async Task ReorderLanesAsync(
@@ -222,16 +232,19 @@ internal sealed class KanbanService : IKanbanService, ISingletonDependency
             cancellationToken: cancellationToken
         );
 
-    public Task<KanbanTask> GetTaskAsync(
+    public async Task<KanbanTask> GetTaskAsync(
         string taskId,
         CancellationToken cancellationToken = default
     )
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(taskId);
 
-        return _pocketBaseClient
+        var record = await _pocketBaseClient
             .Collection(TasksCollection)
-            .GetOneAsync<KanbanTask>(taskId, cancellationToken: cancellationToken);
+            .GetOneAsync(taskId, cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+
+        return record.ToModel<KanbanTask>();
     }
 
     public async Task<KanbanTask> CreateTaskAsync(
@@ -267,13 +280,15 @@ internal sealed class KanbanService : IKanbanService, ISingletonDependency
         if (attachments is { Count: > 0 })
             body[AttachmentsField] = attachments;
 
-        return await _pocketBaseClient
+        var record = await _pocketBaseClient
             .Collection(TasksCollection)
-            .CreateAsync<KanbanTask>(body, cancellationToken: cancellationToken)
+            .CreateAsync(body, cancellationToken: cancellationToken)
             .ConfigureAwait(false);
+
+        return record.ToModel<KanbanTask>();
     }
 
-    public Task<KanbanTask> UpdateTaskAsync(
+    public async Task<KanbanTask> UpdateTaskAsync(
         string taskId,
         UpdateTaskRequest request,
         CancellationToken cancellationToken = default
@@ -305,11 +320,14 @@ internal sealed class KanbanService : IKanbanService, ISingletonDependency
             body["due_date"] = request.DueDate.Value.ToUniversalTime().ToString("O");
 
         if (body.Count == 0)
-            return GetTaskAsync(taskId, cancellationToken);
+            return await GetTaskAsync(taskId, cancellationToken).ConfigureAwait(false);
 
-        return _pocketBaseClient
+        var record = await _pocketBaseClient
             .Collection(TasksCollection)
-            .UpdateAsync<KanbanTask>(taskId, body, cancellationToken: cancellationToken);
+            .UpdateAsync(taskId, body, cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+
+        return record.ToModel<KanbanTask>();
     }
 
     public async Task<KanbanTask> MoveTaskAsync(
@@ -417,7 +435,7 @@ internal sealed class KanbanService : IKanbanService, ISingletonDependency
     /// <summary>
     /// Appends attachments using PocketBase's "attachments+" modifier so existing files are preserved.
     /// </summary>
-    public Task<KanbanTask> UploadTaskAttachmentsAsync(
+    public async Task<KanbanTask> UploadTaskAttachmentsAsync(
         string taskId,
         IReadOnlyList<FileUpload> attachments,
         CancellationToken cancellationToken = default
@@ -427,19 +445,22 @@ internal sealed class KanbanService : IKanbanService, ISingletonDependency
         ArgumentNullException.ThrowIfNull(attachments);
 
         if (attachments.Count == 0)
-            return GetTaskAsync(taskId, cancellationToken);
+            return await GetTaskAsync(taskId, cancellationToken).ConfigureAwait(false);
 
         var body = new Dictionary<string, object?> { [$"{AttachmentsField}+"] = attachments };
 
-        return _pocketBaseClient
+        var record = await _pocketBaseClient
             .Collection(TasksCollection)
-            .UpdateAsync<KanbanTask>(taskId, body, cancellationToken: cancellationToken);
+            .UpdateAsync(taskId, body, cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+
+        return record.ToModel<KanbanTask>();
     }
 
     /// <summary>
     /// Replaces all existing attachments on a task with the provided files.
     /// </summary>
-    public Task<KanbanTask> ReplaceTaskAttachmentsAsync(
+    public async Task<KanbanTask> ReplaceTaskAttachmentsAsync(
         string taskId,
         IReadOnlyList<FileUpload> attachments,
         CancellationToken cancellationToken = default
@@ -450,15 +471,18 @@ internal sealed class KanbanService : IKanbanService, ISingletonDependency
 
         var body = new Dictionary<string, object?> { [AttachmentsField] = attachments };
 
-        return _pocketBaseClient
+        var record = await _pocketBaseClient
             .Collection(TasksCollection)
-            .UpdateAsync<KanbanTask>(taskId, body, cancellationToken: cancellationToken);
+            .UpdateAsync(taskId, body, cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+
+        return record.ToModel<KanbanTask>();
     }
 
     /// <summary>
     /// Removes specific attachments using PocketBase's "attachments-" modifier.
     /// </summary>
-    public Task<KanbanTask> RemoveTaskAttachmentsAsync(
+    public async Task<KanbanTask> RemoveTaskAttachmentsAsync(
         string taskId,
         IReadOnlyList<string> fileNames,
         CancellationToken cancellationToken = default
@@ -468,13 +492,16 @@ internal sealed class KanbanService : IKanbanService, ISingletonDependency
         ArgumentNullException.ThrowIfNull(fileNames);
 
         if (fileNames.Count == 0)
-            return GetTaskAsync(taskId, cancellationToken);
+            return await GetTaskAsync(taskId, cancellationToken).ConfigureAwait(false);
 
         var body = new Dictionary<string, object?> { [$"{AttachmentsField}-"] = fileNames };
 
-        return _pocketBaseClient
+        var record = await _pocketBaseClient
             .Collection(TasksCollection)
-            .UpdateAsync<KanbanTask>(taskId, body, cancellationToken: cancellationToken);
+            .UpdateAsync(taskId, body, cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+
+        return record.ToModel<KanbanTask>();
     }
 
     public async Task<string> GetAttachmentUrlAsync(
@@ -573,6 +600,7 @@ internal sealed class KanbanService : IKanbanService, ISingletonDependency
         int perPage = 200,
         CancellationToken cancellationToken = default
     )
+        where T : PocketBaseModel
     {
         var results = new List<T>();
         var page = 1;
@@ -581,7 +609,7 @@ internal sealed class KanbanService : IKanbanService, ISingletonDependency
         while (true)
         {
             var response = await service
-                .GetListAsync<T>(
+                .GetListAsync(
                     page,
                     perPage,
                     new RecordListOptions
@@ -594,7 +622,7 @@ internal sealed class KanbanService : IKanbanService, ISingletonDependency
                 )
                 .ConfigureAwait(false);
 
-            results.AddRange(response.Items);
+            results.AddRange(response.Items.Select(record => record.ToModel<T>()));
 
             if (page >= response.TotalPages || response.Items.Count == 0)
                 break;
@@ -609,15 +637,10 @@ internal sealed class KanbanService : IKanbanService, ISingletonDependency
     {
         var page = await _pocketBaseClient
             .Collection(LanesCollection)
-            .GetListAsync<KanbanLane>(
-                1,
-                1,
-                new RecordListOptions { Sort = "-order" },
-                cancellationToken
-            )
+            .GetListAsync(1, 1, new RecordListOptions { Sort = "-order" }, cancellationToken)
             .ConfigureAwait(false);
 
-        return page.Items.Count == 0 ? 0 : page.Items[0].Order + 1;
+        return page.Items.Count == 0 ? 0 : page.Items[0].Get<int>("order") + 1;
     }
 
     private async Task<int> GetNextTaskOrderAsync(
@@ -632,7 +655,7 @@ internal sealed class KanbanService : IKanbanService, ISingletonDependency
 
         var page = await _pocketBaseClient
             .Collection(TasksCollection)
-            .GetListAsync<KanbanTask>(
+            .GetListAsync(
                 1,
                 1,
                 new RecordListOptions { Filter = filter, Sort = "-order" },
@@ -640,7 +663,7 @@ internal sealed class KanbanService : IKanbanService, ISingletonDependency
             )
             .ConfigureAwait(false);
 
-        return page.Items.Count == 0 ? 0 : page.Items[0].Order + 1;
+        return page.Items.Count == 0 ? 0 : page.Items[0].Get<int>("order") + 1;
     }
 
     private static string? BuildTaskFilter(KanbanTaskQuery? query)
@@ -659,7 +682,14 @@ internal sealed class KanbanService : IKanbanService, ISingletonDependency
             .When(!string.IsNullOrWhiteSpace(query.AssigneeId), f =>
                 f.Equal(t => t.AssigneeId, query.AssigneeId!)
             )
-            .When(!string.IsNullOrWhiteSpace(query.Tag), f => f.AnyEqual(t => t.Tags, query.Tag!))
+            // `tags` is a JSON field, so PocketBase treats it as a single serialized value.
+            // Match the quoted JSON string to avoid substring matches such as "urgent" in "not-urgent".
+            .When(!string.IsNullOrWhiteSpace(query.Tag), f =>
+                f.AnyContains(t => t.Tags, JsonSerializer.Serialize(query.Tag!))
+            )
+            .When(query.DueAfter.HasValue || query.DueBefore.HasValue, f =>
+                f.IsNotEmpty(t => t.DueDate)
+            )
             .When(query.DueAfter.HasValue, f =>
                 f.GreaterThanOrEqual(t => t.DueDate, query.DueAfter!.Value)
             )

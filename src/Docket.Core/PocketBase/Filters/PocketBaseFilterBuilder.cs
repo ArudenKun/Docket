@@ -121,10 +121,10 @@ public sealed class PocketBaseFilterBuilder<T>
     public PocketBaseFilterBuilder<T> IsNotNull<TProp>(Expression<Func<T, TProp>> selector) =>
         AppendCondition(ResolveMemberPath(selector), "!=", "null");
 
-    public PocketBaseFilterBuilder<T> IsEmpty(Expression<Func<T, string?>> selector) =>
+    public PocketBaseFilterBuilder<T> IsEmpty<TProp>(Expression<Func<T, TProp>> selector) =>
         AppendCondition(ResolveMemberPath(selector), "=", "''");
 
-    public PocketBaseFilterBuilder<T> IsNotEmpty(Expression<Func<T, string?>> selector) =>
+    public PocketBaseFilterBuilder<T> IsNotEmpty<TProp>(Expression<Func<T, TProp>> selector) =>
         AppendCondition(ResolveMemberPath(selector), "!=", "''");
 
     // --- Comparisons (non-nullable & nullable value types) ---

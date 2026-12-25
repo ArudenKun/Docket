@@ -8,6 +8,7 @@ public class PocketBaseFilterBuilderTests
     private sealed class Author
     {
         public string Name { get; set; } = string.Empty;
+        public IEnumerable<string>? Tags { get; set; }
     }
 
     private sealed class Record
@@ -25,6 +26,7 @@ public class PocketBaseFilterBuilderTests
         public DateTime Created { get; set; }
         public Author? Owner { get; set; }
         public IEnumerable<string>? Tags { get; set; }
+        public IEnumerable<int>? Scores { get; set; }
     }
 
     [Fact]
@@ -72,6 +74,37 @@ public class PocketBaseFilterBuilderTests
         Assert.Equal(
             "score = null",
             PocketBaseFilterBuilder.Create<Record>().Equal(x => x.Score, null).Build()
+        );
+        Assert.Equal(
+            "created != ''",
+            PocketBaseFilterBuilder.Create<Record>().IsNotEmpty(x => x.Created).Build()
+        );
+    }
+
+    [Fact]
+    public void Multi_value_comparison_operators_and_nested_array_paths()
+    {
+        var filter = PocketBaseFilterBuilder
+            .Create<Record>()
+            .AnyEqual(x => x.Tags, "urgent")
+            .And()
+            .AnyNotEqual(x => x.Tags, "done")
+            .And()
+            .AnyGreaterThan(x => x.Scores, 1)
+            .And()
+            .AnyGreaterThanOrEqual(x => x.Scores, 2)
+            .And()
+            .AnyLessThan(x => x.Scores, 9)
+            .And()
+            .AnyLessThanOrEqual(x => x.Scores, 8)
+            .And()
+            .AnyGreaterThanOrEqual(x => x.Owner!.Tags, "a")
+            .And()
+            .AnyNotContains(x => x.Owner!.Tags, "b");
+
+        Assert.Equal(
+            "tags ?= 'urgent' && tags ?!= 'done' && scores ?> 1 && scores ?>= 2 && scores ?< 9 && scores ?<= 8 && owner.tags ?>= 'a' && owner.tags ?!~ 'b'",
+            filter.Build()
         );
     }
 

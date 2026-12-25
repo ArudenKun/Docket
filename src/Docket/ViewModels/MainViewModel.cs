@@ -5,6 +5,7 @@ using AsyncAwaitBestPractices;
 using AsyncNavigation;
 using Avalonia;
 using Avalonia.Styling;
+using Docket.Core.PocketBase.Models;
 using Docket.Navigation;
 using Docket.Navigation.Regions;
 using Docket.ViewModels.Pages;
@@ -132,10 +133,13 @@ public partial class MainViewModel : NavigationViewModel
     #region Account
 
     [Reactive]
-    public partial string AccountName { get; set; }
+    public partial string AccountName { get; set; } = string.Empty;
 
     [Reactive]
-    public partial string AccountEmail { get; set; }
+    public partial string AccountEmail { get; set; } = string.Empty;
+
+    [Reactive]
+    public partial string AccountAvatar { get; set; } = string.Empty;
 
     public ObservableCollection<BindingAction> AccountActions { get; } = [];
 
@@ -170,8 +174,14 @@ public partial class MainViewModel : NavigationViewModel
                 .. visiblePages.Where(page => page.IsFooter).OrderBy(x => x.Order),
             ];
 
-            AccountName = _pocketBaseClient.AuthStore.Record?.Get("id", string.Empty)!;
-            AccountEmail = _pocketBaseClient.AuthStore.Record?.Get("email", string.Empty)!;
+            if (_pocketBaseClient.AuthStore.Record is { } record)
+            {
+                var user = record.ToModel<PocketBaseUser>();
+                AccountName = user.Name;
+                AccountEmail = user.Email;
+                AccountAvatar = _pocketBaseClient.Files.GetURL(user.Record!, user.Avatar);
+                Logger.LogInformation("Avatar {Url}", AccountAvatar);
+            }
 
             AccountActions.Add(
                 new BindingAction(

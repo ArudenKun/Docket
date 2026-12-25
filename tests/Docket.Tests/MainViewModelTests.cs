@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Text.Json;
 using Alder.Avalonia.Controls;
 using AsyncNavigation;
 using AsyncNavigation.Abstractions;
@@ -24,10 +25,6 @@ public sealed class MainViewModelTests
     static MainViewModelTests()
     {
         PageViewRegistry.Register(typeof(HomePageViewModel), typeof(HomePageView).GetViewId());
-        PageViewRegistry.Register(
-            typeof(SettingsPageViewModel),
-            typeof(SettingsPageView).GetViewId()
-        );
     }
 
     [Fact]
@@ -39,6 +36,10 @@ public sealed class MainViewModelTests
         Assert.Empty(viewModel.Pages);
         Assert.Empty(viewModel.FooterPages);
         Assert.Null(viewModel.SelectedPage);
+        Assert.Equal(string.Empty, viewModel.AccountName);
+        Assert.Equal(string.Empty, viewModel.AccountEmail);
+        Assert.Equal(string.Empty, viewModel.AccountAvatar);
+        Assert.Empty(viewModel.AccountActions);
     }
 
     [AvaloniaFact]
@@ -66,8 +67,7 @@ public sealed class MainViewModelTests
 
         Assert.Single(viewModel.Pages);
         Assert.IsType<HomePageViewModel>(viewModel.Pages[0]);
-        Assert.Single(viewModel.FooterPages);
-        Assert.IsType<SettingsPageViewModel>(viewModel.FooterPages[0]);
+        Assert.Empty(viewModel.FooterPages);
         Assert.Same(viewModel.Pages[0], viewModel.SelectedPage);
         Assert.Equal("system", viewModel.SelectedThemeKey);
         Assert.Equal([typeof(HomePageView).GetViewId().Value], regionProxy.Navigations);
@@ -76,7 +76,56 @@ public sealed class MainViewModelTests
     }
 
     [AvaloniaFact]
-    public async Task OnNavigatedFromAsync_RemovesAndDisposesMainRegion()
+    public async Task OnNavigatedToAsync_maps_auth_record_to_account_profile()
+    {
+        using var document = JsonDocument.Parse(
+            """
+            {
+              "id": "user_1",
+              "collectionId": "users_collection_id",
+              "collectionName": "users",
+              "email": "jane@example.com",
+              "name": "Jane",
+              "avatar": "avatar.png"
+            }
+            """
+        );
+        var authRecord = RecordModel.FromJson(document.RootElement.Clone());
+
+        var (viewModel, provider, regionProxy) = CreateSubject(
+            injectServices: true,
+            configureClient: client => client.AuthStore.Save("test-token", authRecord)
+        );
+        using var _ = provider;
+
+        var host = new AlderTransitioningContentControl();
+        var region = new AlderTransitioningContentRegion(
+            RegionId.Main.Value,
+            host,
+            provider!,
+            useCache: false
+        );
+        regionProxy.Regions[RegionId.Main.Value] = region;
+
+        await viewModel.OnNavigatedToAsync(
+            new NavigationContext
+            {
+                RegionName = RegionId.MainWindow.Value,
+                ViewName = typeof(MainView).GetViewId().Value,
+            }
+        );
+
+        Assert.Equal("Jane", viewModel.AccountName);
+        Assert.Equal("jane@example.com", viewModel.AccountEmail);
+        Assert.EndsWith("api/files/users_collection_id/user_1/avatar.png", viewModel.AccountAvatar);
+        Assert.Single(viewModel.AccountActions);
+        Assert.Equal("Profile", viewModel.AccountActions[0].Title);
+
+        region.Dispose();
+    }
+
+    [AvaloniaFact]
+    public async Task OnNavigatedFromAsync_leaves_main_region_registered()
     {
         var (viewModel, provider, regionProxy) = CreateSubject(injectServices: true);
         using var _ = provider;
@@ -98,17 +147,17 @@ public sealed class MainViewModelTests
             }
         );
 
-        Assert.False(regionProxy.Regions.ContainsKey(RegionId.Main.Value));
-        Assert.Null(host.Tag);
-        Assert.Null(host.ContentTemplate);
-        Assert.Null(host.Content);
+        Assert.True(regionProxy.Regions.ContainsKey(RegionId.Main.Value));
+        Assert.Same(region, regionProxy.Regions[RegionId.Main.Value]);
+
+        region.Dispose();
     }
 
     private static (
         MainViewModel ViewModel,
         ServiceProvider? Provider,
         TrackingRegionManagerProxy RegionProxy
-    ) CreateSubject(bool injectServices)
+    ) CreateSubject(bool injectServices, Action<PocketBaseClient>? configureClient = null)
     {
         var manager = DispatchProxy.Create<IRegionManager, TrackingRegionManagerProxy>();
         var proxy = (TrackingRegionManagerProxy)(object)manager;
@@ -118,6 +167,7 @@ public sealed class MainViewModelTests
             new FakePocketBaseTransport(),
             new PocketBaseOptions { BaseUrl = "http://localhost" }
         );
+        configureClient?.Invoke(client);
         var authNav = new AuthNavigationService(
             new RegionProvider(manager),
             logs.CreateLogger<AuthNavigationService>()
@@ -143,7 +193,6 @@ public sealed class MainViewModelTests
         PageViewModel[] pages =
         [
             new HomePageViewModel(client) { LazyServiceProvider = lazyProvider },
-            new SettingsPageViewModel { LazyServiceProvider = lazyProvider },
         ];
 
         var viewModel = new MainViewModel(pages, client) { LazyServiceProvider = lazyProvider };

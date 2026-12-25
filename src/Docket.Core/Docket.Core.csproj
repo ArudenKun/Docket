@@ -19,4 +19,8 @@
   <ItemGroup>
     <Folder Include="Asset\" />
   </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Docket.Core.Tests" />
+  </ItemGroup>
 </Project>

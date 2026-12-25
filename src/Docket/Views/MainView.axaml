@@ -3,6 +3,7 @@
   xmlns="https://github.com/avaloniaui"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:alder="using:Alder.Avalonia.Controls"
+  xmlns:asynImageLoader="clr-namespace:AsyncImageLoader;assembly=AsyncImageLoader.Avalonia"
   xmlns:core="using:Docket.Core"
   xmlns:docket="https://github.com/ArudenKun/Docket"
   x:DataType="docket:MainViewModel"

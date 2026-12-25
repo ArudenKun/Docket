@@ -1,82 +1,91 @@
 ﻿using System.Text.Json.Serialization;
+using Docket.Core.PocketBase.Models;
+using Docket.Core.PocketBase.Schema;
 
 namespace Docket.Core.Kanban;
 
 public sealed record KanbanBoard(IReadOnlyList<KanbanLane> Lanes, IReadOnlyList<KanbanTask> Tasks);
 
-public sealed record KanbanLane
+[PocketBaseCollection(
+    "lanes",
+    ListRule = "user.id = @request.auth.id",
+    ViewRule = "user.id = @request.auth.id",
+    CreateRule = "@request.auth.id != \"\"",
+    UpdateRule = "user.id = @request.auth.id",
+    DeleteRule = "user.id = @request.auth.id"
+)]
+public sealed class KanbanLane : PocketBaseModel
 {
-    [JsonPropertyName("id")]
-    public string Id { get; init; } = string.Empty;
-
-    [JsonPropertyName("collectionId")]
-    public string CollectionId { get; init; } = string.Empty;
-
-    [JsonPropertyName("collectionName")]
-    public string CollectionName { get; init; } = string.Empty;
-
+    [PocketBaseText(Required = true)]
     [JsonPropertyName("title")]
     public string Title { get; init; } = string.Empty;
 
+    [PocketBaseRelation("users", Required = true)]
+    [JsonPropertyName("user")]
+    public string UserId { get; init; } = string.Empty;
+
+    [PocketBaseNumber(OnlyInt = true)]
     [JsonPropertyName("order")]
     public int Order { get; init; }
 
+    [PocketBaseText]
     [JsonPropertyName("color")]
     public string? Color { get; init; }
 
+    [PocketBaseNumber(OnlyInt = true)]
     [JsonPropertyName("wip_limit")]
+    [JsonConverter(typeof(PocketBaseNullableIntConverter))]
     public int? WipLimit { get; init; }
-
-    [JsonPropertyName("created")]
-    public DateTimeOffset Created { get; init; }
-
-    [JsonPropertyName("updated")]
-    public DateTimeOffset Updated { get; init; }
 }
 
-public sealed record KanbanTask
+[PocketBaseCollection(
+    "tasks",
+    ListRule = "lane.user.id = @request.auth.id",
+    ViewRule = "lane.user.id = @request.auth.id",
+    CreateRule = "@request.auth.id != \"\"",
+    UpdateRule = "lane.user.id = @request.auth.id",
+    DeleteRule = "lane.user.id = @request.auth.id"
+)]
+public sealed class KanbanTask : PocketBaseModel
 {
-    [JsonPropertyName("id")]
-    public string Id { get; init; } = string.Empty;
-
-    [JsonPropertyName("collectionId")]
-    public string CollectionId { get; init; } = string.Empty;
-
-    [JsonPropertyName("collectionName")]
-    public string CollectionName { get; init; } = string.Empty;
-
+    [PocketBaseText(Required = true)]
     [JsonPropertyName("title")]
     public string Title { get; init; } = string.Empty;
 
+    [PocketBaseText]
     [JsonPropertyName("description")]
     public string? Description { get; init; }
 
+    [PocketBaseRelation("lanes", Required = true)]
     [JsonPropertyName("lane")]
     public string LaneId { get; init; } = string.Empty;
 
+    [PocketBaseNumber(OnlyInt = true)]
     [JsonPropertyName("order")]
     public int Order { get; init; }
 
+    [PocketBaseText]
     [JsonPropertyName("priority")]
     public string Priority { get; init; } = TaskPriority.Medium;
 
+    [PocketBaseJson(MaxSize = 2000)]
     [JsonPropertyName("tags")]
+    [JsonConverter(typeof(PocketBaseStringListConverter))]
     public IReadOnlyList<string> Tags { get; init; } = [];
 
+    [PocketBaseText]
     [JsonPropertyName("assignee")]
     public string? AssigneeId { get; init; }
 
+    [PocketBaseDate]
     [JsonPropertyName("due_date")]
+    [JsonConverter(typeof(PocketBaseNullableDateTimeOffsetConverter))]
     public DateTimeOffset? DueDate { get; init; }
 
+    [PocketBaseFile(MaxSelect = 10, MaxSize = 5 * 1024 * 1024)]
     [JsonPropertyName("attachments")]
+    [JsonConverter(typeof(PocketBaseStringListConverter))]
     public IReadOnlyList<string> Attachments { get; init; } = [];
-
-    [JsonPropertyName("created")]
-    public DateTimeOffset Created { get; init; }
-
-    [JsonPropertyName("updated")]
-    public DateTimeOffset Updated { get; init; }
 }
 
 public static class TaskPriority
