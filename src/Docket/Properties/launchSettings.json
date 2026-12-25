@@ -1,10 +1,13 @@
 {
   "profiles": {
-    "Docket": {
+    "Docket (Development)": {
       "commandName": "Project",
       "environmentVariables": {
         "DOTNET_ENVIRONMENT": "Development"
       }
+    },
+    "Docket": {
+      "commandName": "Project"
     }
   }
 }

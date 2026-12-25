@@ -1,38 +1,269 @@
-﻿using AsyncNavigation;
+﻿using System.Collections.ObjectModel;
+using System.Windows.Input;
+using Alder.Avalonia.Controls;
+using AsyncAwaitBestPractices;
+using AsyncNavigation;
+using Avalonia;
+using Avalonia.Styling;
+using Docket.Navigation;
+using Docket.Navigation.Regions;
+using Docket.ViewModels.Pages;
+using Lucide.Avalonia;
 using Microsoft.Extensions.Logging;
+using PocketBase.SDK.Abstractions;
+using ReactiveUI;
 using ReactiveUI.SourceGenerators;
-using Validly;
-using Validly.Validators;
 
 namespace Docket.ViewModels;
 
-[Validatable(NoAutoValidators = true)]
 public partial class MainViewModel : NavigationViewModel
 {
-    [CustomValidation]
-    [Reactive]
-    public partial string Greeting { get; set; } = "Welcome to Main View!";
+    private const string LightThemeKey = "light";
+    private const string DarkThemeKey = "dark";
+    private const string SystemThemeKey = "system";
 
-    IEnumerable<ValidationMessage> IMainViewModelCustomValidation.ValidateGreeting()
+    private readonly IReadOnlyList<PageViewModel> _allPages;
+    private readonly IPocketBaseClient _pocketBaseClient;
+    private PageViewModel? _selectedPage;
+    private bool _isInitialized;
+    private bool _isInitializing;
+
+    public MainViewModel(IEnumerable<PageViewModel> pages, IPocketBaseClient pocketBaseClient)
     {
-        if (Greeting is not { Length: > 5 })
+        _allPages = [.. pages];
+        _pocketBaseClient = pocketBaseClient;
+    }
+
+    public IReadOnlyList<PageViewModel> Pages
+    {
+        get;
+        private set
         {
-            yield return new ValidationMessage(
-                "Characters must be 5 characters long",
-                "Docket.Validations.GreetingLength"
+            field = value;
+            this.RaisePropertyChanged();
+        }
+    } = [];
+
+    public IReadOnlyList<PageViewModel> FooterPages
+    {
+        get;
+        private set
+        {
+            field = value;
+            this.RaisePropertyChanged();
+        }
+    } = [];
+
+    [Reactive]
+    public partial bool IsSideBarOpen { get; set; } = true;
+
+    public PageViewModel? SelectedPage
+    {
+        get => _selectedPage;
+        set
+        {
+            if (_isInitializing)
+                return;
+
+            SetSelectedPage(value, navigate: true);
+        }
+    }
+
+    public string SelectedPageTitle => SelectedPage?.Name ?? string.Empty;
+
+    public LucideIconKind SelectedPageIconKind => SelectedPage?.IconKind ?? LucideIconKind.House;
+
+    public string SelectedThemeKey
+    {
+        get;
+        set
+        {
+            var normalized = value switch
+            {
+                LightThemeKey => LightThemeKey,
+                DarkThemeKey => DarkThemeKey,
+                _ => SystemThemeKey,
+            };
+
+            if (string.Equals(field, normalized, StringComparison.Ordinal))
+                return;
+
+            field = normalized;
+            this.RaisePropertyChanged();
+
+            if (Application.Current is { } application)
+            {
+                application.RequestedThemeVariant = normalized switch
+                {
+                    LightThemeKey => ThemeVariant.Light,
+                    DarkThemeKey => ThemeVariant.Dark,
+                    _ => ThemeVariant.Default,
+                };
+            }
+        }
+    } = SystemThemeKey;
+
+    public AlderUserThemeMode ThemeMode
+    {
+        get;
+        set
+        {
+            if (field == value)
+                return;
+
+            this.RaiseAndSetIfChanged(ref field, value);
+            this.RaisePropertyChanged(nameof(PreviewTheme));
+
+            if (Application.Current is { } application)
+            {
+                application.RequestedThemeVariant = PreviewTheme;
+            }
+        }
+    }
+
+    public ThemeVariant PreviewTheme =>
+        ThemeMode switch
+        {
+            AlderUserThemeMode.Light => ThemeVariant.Light,
+            AlderUserThemeMode.Dark => ThemeVariant.Dark,
+            _ => ThemeVariant.Default,
+        };
+
+    #region Account
+
+    [Reactive]
+    public partial string AccountName { get; set; }
+
+    [Reactive]
+    public partial string AccountEmail { get; set; }
+
+    public ObservableCollection<BindingAction> AccountActions { get; } = [];
+
+    #endregion
+
+    public override async Task OnNavigatedToAsync(NavigationContext context)
+    {
+        EnsureInitialized();
+
+        if (SelectedPage is { } page)
+            await NavigateToPageAsync(page, context.CancellationToken);
+    }
+
+    private void EnsureInitialized()
+    {
+        if (_isInitialized)
+            return;
+
+        _isInitialized = true;
+        _isInitializing = true;
+
+        try
+        {
+            var visiblePages = _allPages.Where(page => page.IsVisible).ToArray();
+
+            PageViewModel[] pages =
+            [
+                .. visiblePages.Where(page => !page.IsFooter).OrderBy(x => x.Order),
+            ];
+            PageViewModel[] footerPages =
+            [
+                .. visiblePages.Where(page => page.IsFooter).OrderBy(x => x.Order),
+            ];
+
+            AccountName = _pocketBaseClient.AuthStore.Record?.Get("id", string.Empty)!;
+            AccountEmail = _pocketBaseClient.AuthStore.Record?.Get("email", string.Empty)!;
+
+            AccountActions.Add(
+                new BindingAction(
+                    () => "Profile",
+                    ReactiveCommand.Create(() => Logger.LogInformation("Opened Profile"))
+                )
+            );
+
+            Pages = pages;
+            FooterPages = footerPages;
+            SetSelectedPage(pages.FirstOrDefault(), navigate: false);
+        }
+        finally
+        {
+            _isInitializing = false;
+        }
+    }
+
+    private void SetSelectedPage(PageViewModel? value, bool navigate)
+    {
+        if (ReferenceEquals(_selectedPage, value))
+            return;
+
+        _selectedPage = value;
+        this.RaisePropertyChanged(nameof(SelectedPage));
+        this.RaisePropertyChanged(nameof(SelectedPageTitle));
+        this.RaisePropertyChanged(nameof(SelectedPageIconKind));
+
+        if (navigate && value is not null)
+        {
+            NavigateToPageAsync(value)
+                .SafeFireAndForget(exception =>
+                    Logger.LogError(exception, "Failed to navigate to page {Page}", value.Name)
+                );
+        }
+    }
+
+    [ReactiveCommand]
+    private async Task Logout()
+    {
+        var result = await MessageBox.ConfirmAsync("Are you sure you want to logout?", "Logout");
+        if (result is not DialogResult.OK)
+            return;
+
+        var authStore = _pocketBaseClient.AuthStore;
+        if (authStore.IsValid || authStore.Record is not null)
+        {
+            authStore.Clear();
+        }
+    }
+
+    private async Task NavigateToPageAsync(
+        PageViewModel page,
+        CancellationToken cancellationToken = default
+    )
+    {
+        if (!RegionManager.TryGetRegion(RegionId.Main.Value, out _))
+            return;
+
+        if (!PageViewRegistry.TryGetViewId(page, out var viewId))
+        {
+            Logger.LogWarning(
+                "No view is registered for page type {PageType}",
+                page.GetType().FullName
+            );
+            return;
+        }
+
+        if (RegionManager.GetCurrentViewId(RegionId.Main) == viewId)
+            return;
+
+        var result = await RegionManager.RequestNavigateAsync(
+            RegionId.Main,
+            viewId,
+            cancellationToken: cancellationToken
+        );
+
+        if (!result.IsSuccessful)
+        {
+            Logger.LogWarning(
+                "Navigation to page {Page} did not succeed: {Status}",
+                page.Name,
+                result.Status
             );
         }
     }
 
-    public override async Task OnNavigatedToAsync(NavigationContext context)
+    public sealed class BindingAction(Func<string> title, ICommand command) : ReactiveObject
     {
-        try
-        {
-            await Task.Delay(TimeSpan.FromSeconds(1), context.CancellationToken);
-        }
-        catch (OperationCanceledException e)
-        {
-            Logger.LogInformation(e, "Navigation Cancelled");
-        }
+        public string Title => title();
+        public ICommand Command { get; } = command;
+
+        private void RefreshTitle() => this.RaisePropertyChanged(nameof(Title));
     }
 }

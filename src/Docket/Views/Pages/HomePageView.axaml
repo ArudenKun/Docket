@@ -1,0 +1,19 @@
+<UserControl
+  x:Class="Docket.Views.Pages.HomePageView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:alder="clr-namespace:Alder.Avalonia.Controls;assembly=Alder.Avalonia"
+  xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+  xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+  xmlns:pages="clr-namespace:Docket.ViewModels.Pages"
+  d:DesignHeight="450"
+  d:DesignWidth="800"
+  x:DataType="pages:HomePageViewModel"
+  mc:Ignorable="d"
+>
+  <StackPanel Margin="24" Spacing="8">
+    <alder:AlderTypography Text="Home" Type="H2" />
+    <alder:AlderTypography Text="Welcome to Docket." Type="Body" Color="Muted" />
+    <alder:AlderButton Command="{Binding SignOutCommand}" Content="SignOut" />
+  </StackPanel>
+</UserControl>

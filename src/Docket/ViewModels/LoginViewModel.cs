@@ -97,11 +97,21 @@ public partial class LoginViewModel : NavigationViewModel
 
     [Reactive]
     [CustomValidation]
-    public partial string EmailAddress { get; set; } = string.Empty;
+    public partial string EmailAddress { get; set; } =
+#if DEBUG
+        "test@test.com";
+#else
+        string.Empty;
+#endif
 
     [Reactive]
     [CustomValidation]
-    public partial string Password { get; set; } = string.Empty;
+    public partial string Password { get; set; } =
+#if DEBUG
+        "test@test.com";
+#else
+        string.Empty;
+#endif
 
     public void MarkEmailTouched()
     {

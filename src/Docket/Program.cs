@@ -123,8 +123,9 @@ public static class Program
     }
 
     // Avalonia configuration, don't remove; also used by visual designer.
-    public static AppBuilder BuildAvaloniaApp() =>
-        AppBuilder
+    public static AppBuilder BuildAvaloniaApp()
+    {
+        return AppBuilder
             .Configure<Application>()
             .UsePlatformDetect()
 #if DEBUG
@@ -133,4 +134,5 @@ public static class Program
             .WithInterFont()
             .LogToTrace()
             .UseReactiveUI(_ => { });
+    }
 }

@@ -2,6 +2,9 @@
 
 [assembly: XmlnsDefinition("https://github.com/ArudenKun/Docket", "Docket")]
 [assembly: XmlnsDefinition("https://github.com/ArudenKun/Docket", "Docket.Views")]
+[assembly: XmlnsDefinition("https://github.com/ArudenKun/Docket", "Docket.Views.Pages")]
 [assembly: XmlnsDefinition("https://github.com/ArudenKun/Docket", "Docket.ViewModels")]
-[assembly: XmlnsDefinition("https://github.com/ArudenKun/Docket", "Docket.Regions")]
+[assembly: XmlnsDefinition("https://github.com/ArudenKun/Docket", "Docket.ViewModels.Pages")]
+[assembly: XmlnsDefinition("https://github.com/ArudenKun/Docket", "Docket.Navigation")]
+[assembly: XmlnsDefinition("https://github.com/ArudenKun/Docket", "Docket.Navigation.Regions")]
 [assembly: XmlnsPrefix("https://github.com/ArudenKun/Docket", "docket")]

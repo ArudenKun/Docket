@@ -49,12 +49,30 @@ public class PocketBaseFilterBuilderTests
             filter.Build()
         );
 
-        Assert.Equal("owner = null", PocketBaseFilterBuilder.Create<Record>().IsNull(x => x.Owner).Build());
-        Assert.Equal("display_name != null", PocketBaseFilterBuilder.Create<Record>().IsNotNull(x => x.DisplayName).Build());
-        Assert.Equal("name = ''", PocketBaseFilterBuilder.Create<Record>().IsEmpty(x => x.Name).Build());
-        Assert.Equal("otherName != ''", PocketBaseFilterBuilder.Create<Record>().IsNotEmpty(x => x.OtherName).Build());
-        Assert.Equal("active = true", PocketBaseFilterBuilder.Create<Record>().Equal(x => x.Active, true).Build());
-        Assert.Equal("score = null", PocketBaseFilterBuilder.Create<Record>().Equal(x => x.Score, (int?)null).Build());
+        Assert.Equal(
+            "owner = null",
+            PocketBaseFilterBuilder.Create<Record>().IsNull(x => x.Owner).Build()
+        );
+        Assert.Equal(
+            "display_name != null",
+            PocketBaseFilterBuilder.Create<Record>().IsNotNull(x => x.DisplayName).Build()
+        );
+        Assert.Equal(
+            "name = ''",
+            PocketBaseFilterBuilder.Create<Record>().IsEmpty(x => x.Name).Build()
+        );
+        Assert.Equal(
+            "otherName != ''",
+            PocketBaseFilterBuilder.Create<Record>().IsNotEmpty(x => x.OtherName).Build()
+        );
+        Assert.Equal(
+            "active = true",
+            PocketBaseFilterBuilder.Create<Record>().Equal(x => x.Active, true).Build()
+        );
+        Assert.Equal(
+            "score = null",
+            PocketBaseFilterBuilder.Create<Record>().Equal(x => x.Score, null).Build()
+        );
     }
 
     [Fact]
@@ -64,18 +82,11 @@ public class PocketBaseFilterBuilderTests
             .Create<Record>()
             .Equal(x => x.Active, true)
             .Or()
-            .Group(g =>
-                g.Equal(x => x.Name, "a")
-                    .And()
-                    .Equal(x => x.Age, 4)
-            )
+            .Group(g => g.Equal(x => x.Name, "a").And().Equal(x => x.Age, 4))
             .When(false, b => b.Equal(x => x.Name, "ignored"))
             .When(true, b => b.Or().Equal(x => x.Age, 9));
 
-        Assert.Equal(
-            "active = true || (name = 'a' && age = 4) || age = 9",
-            filter.Build()
-        );
+        Assert.Equal("active = true || (name = 'a' && age = 4) || age = 9", filter.Build());
 
         var emptyGroup = PocketBaseFilterBuilder
             .Create<Record>()
@@ -121,13 +132,14 @@ public class PocketBaseFilterBuilderTests
                 .NotIn(x => x.Name, ["y", "z"])
                 .Build()
         );
-        Assert.Equal(
-            "id = ''",
-            PocketBaseFilterBuilder.Create<Record>().In(x => x.Id, []).Build()
-        );
+        Assert.Equal("id = ''", PocketBaseFilterBuilder.Create<Record>().In(x => x.Id, []).Build());
         Assert.Equal(
             "name = 'x'",
-            PocketBaseFilterBuilder.Create<Record>().Equal(x => x.Name, "x").NotIn(x => x.Id, []).Build()
+            PocketBaseFilterBuilder
+                .Create<Record>()
+                .Equal(x => x.Name, "x")
+                .NotIn(x => x.Id, [])
+                .Build()
         );
     }
 
@@ -167,7 +179,10 @@ public class PocketBaseFilterBuilderTests
 
         string implicitString = PocketBaseFilterBuilder.Create<Record>().Equal(x => x.Name, "x");
         Assert.Equal("name = 'x'", implicitString);
-        Assert.Equal("name = 'x'", PocketBaseFilterBuilder.Create<Record>().Equal(x => x.Name, "x").ToString());
+        Assert.Equal(
+            "name = 'x'",
+            PocketBaseFilterBuilder.Create<Record>().Equal(x => x.Name, "x").ToString()
+        );
     }
 
     [Fact]
@@ -201,7 +216,9 @@ public class PocketBaseFilterBuilderTests
             PocketBaseFilterBuilder.Create<Record>().Group(null!)
         );
         Assert.Throws<ArgumentException>(() =>
-            PocketBaseFilterBuilder.Create<Record>().CompareMacro(x => x.Created, FilterOperator.Equal, " ")
+            PocketBaseFilterBuilder
+                .Create<Record>()
+                .CompareMacro(x => x.Created, FilterOperator.Equal, " ")
         );
     }
 }

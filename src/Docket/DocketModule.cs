@@ -2,18 +2,16 @@
 using AsyncNavigation.Core;
 using Avalonia.Controls;
 using Configuration.Writable;
-using Docket.Authentication;
 using Docket.Core;
 using Docket.Core.IO;
+using Docket.Navigation;
 using Docket.Navigation.Indicators;
 using Docket.Navigation.Regions;
 using Docket.Settings;
 using Docket.ViewModels;
+using Docket.ViewModels.Pages;
 using Docket.Views;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
-using PocketBase.SDK.Abstractions;
-using PocketBase.SDK.DependencyInjection;
 using ReactiveUI;
 using ServiceScan.SourceGenerator;
 using Volo.Abp.Autofac;
@@ -47,25 +45,12 @@ public partial class DocketModule : AbpModule
 
     public override void ConfigureServices(ServiceConfigurationContext context)
     {
-        var configuration = context.Services.GetConfiguration();
-
         Configure<AbpVirtualFileSystemOptions>(options =>
         {
             options.FileSets.AddEmbedded<DocketModule>();
         });
 
-        context.Services.AddPocketBase(
-            options =>
-            {
-                var baseUrl = configuration["Api:Url"];
-                ArgumentException.ThrowIfNullOrWhiteSpace(baseUrl);
-                options.BaseUrl = baseUrl;
-            },
-            ServiceLifetime.Singleton
-        );
-
         context.Services.AddSingleton(TimeProvider.System);
-
         context.Services.AddSingleton(MessageBus.Current);
 
         ConfigureNavigation(context);
@@ -104,6 +89,11 @@ public partial class DocketModule : AbpModule
         var viewType = typeof(TView);
         var viewModelType = typeof(TViewModel);
         var viewId = viewType.GetViewId().Value;
+
+        if (typeof(PageViewModel).IsAssignableFrom(viewModelType))
+        {
+            PageViewRegistry.Register(viewModelType, ViewId.From(viewId));
+        }
 
         services.AddKeyedTransient<IView>(viewId, (sp, _) =>
         {

@@ -1,0 +1,18 @@
+<UserControl
+  x:Class="Docket.Views.Pages.SettingsPageView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:alder="clr-namespace:Alder.Avalonia.Controls;assembly=Alder.Avalonia"
+  xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+  xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+  xmlns:pages="clr-namespace:Docket.ViewModels.Pages"
+  d:DesignHeight="450"
+  d:DesignWidth="800"
+  x:DataType="pages:SettingsPageViewModel"
+  mc:Ignorable="d"
+>
+  <StackPanel Margin="24" Spacing="8">
+    <alder:AlderTypography Text="Settings" Type="H2" />
+    <alder:AlderTypography Color="Muted" Text="Manage application preferences." Type="Body" />
+  </StackPanel>
+</UserControl>
