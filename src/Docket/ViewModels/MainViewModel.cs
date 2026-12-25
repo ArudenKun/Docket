@@ -6,23 +6,23 @@ using AsyncNavigation;
 using Avalonia;
 using Avalonia.Styling;
 using Docket.Core.PocketBase.Models;
+using Docket.Framework;
 using Docket.Navigation;
 using Docket.Navigation.Regions;
 using Docket.ViewModels.Pages;
-using Lucide.Avalonia;
+using Docket.Views.Dialogs;
+using Jeek.Avalonia.Localization;
 using Microsoft.Extensions.Logging;
 using PocketBase.SDK.Abstractions;
 using ReactiveUI;
+using ReactiveUI.Primitives;
+using ReactiveUI.Primitives.Disposables;
 using ReactiveUI.SourceGenerators;
 
 namespace Docket.ViewModels;
 
 public partial class MainViewModel : NavigationViewModel
 {
-    private const string LightThemeKey = "light";
-    private const string DarkThemeKey = "dark";
-    private const string SystemThemeKey = "system";
-
     private readonly IReadOnlyList<PageViewModel> _allPages;
     private readonly IPocketBaseClient _pocketBaseClient;
     private PageViewModel? _selectedPage;
@@ -58,6 +58,8 @@ public partial class MainViewModel : NavigationViewModel
     [Reactive]
     public partial bool IsSideBarOpen { get; set; } = true;
 
+    public string SearchPlaceholder => Localizer.Get(LocaleKeys.SideBarTemplate_SearchPlaceholder);
+
     public PageViewModel? SelectedPage
     {
         get => _selectedPage;
@@ -69,40 +71,6 @@ public partial class MainViewModel : NavigationViewModel
             SetSelectedPage(value, navigate: true);
         }
     }
-
-    public string SelectedPageTitle => SelectedPage?.Name ?? string.Empty;
-
-    public LucideIconKind SelectedPageIconKind => SelectedPage?.IconKind ?? LucideIconKind.House;
-
-    public string SelectedThemeKey
-    {
-        get;
-        set
-        {
-            var normalized = value switch
-            {
-                LightThemeKey => LightThemeKey,
-                DarkThemeKey => DarkThemeKey,
-                _ => SystemThemeKey,
-            };
-
-            if (string.Equals(field, normalized, StringComparison.Ordinal))
-                return;
-
-            field = normalized;
-            this.RaisePropertyChanged();
-
-            if (Application.Current is { } application)
-            {
-                application.RequestedThemeVariant = normalized switch
-                {
-                    LightThemeKey => ThemeVariant.Light,
-                    DarkThemeKey => ThemeVariant.Dark,
-                    _ => ThemeVariant.Default,
-                };
-            }
-        }
-    } = SystemThemeKey;
 
     public AlderUserThemeMode ThemeMode
     {
@@ -145,6 +113,22 @@ public partial class MainViewModel : NavigationViewModel
 
     #endregion
 
+    protected override void Bind(MultipleDisposable disposables)
+    {
+        RxEvents
+            .T9Localizer15LanguageChanged.Subscribe(_ =>
+            {
+                Logger.LogInformation("Language Changed");
+
+                this.RaisePropertyChanged(nameof(SearchPlaceholder));
+                foreach (var pageViewModel in Pages)
+                    pageViewModel.RefreshName();
+                foreach (var action in AccountActions)
+                    action.RefreshTitle();
+            })
+            .DisposeWith(disposables);
+    }
+
     public override async Task OnNavigatedToAsync(NavigationContext context)
     {
         EnsureInitialized();
@@ -177,16 +161,28 @@ public partial class MainViewModel : NavigationViewModel
             if (_pocketBaseClient.AuthStore.Record is { } record)
             {
                 var user = record.ToModel<PocketBaseUser>();
-                AccountName = user.Name;
+                AccountName = _pocketBaseClient.AuthStore.IsSuperuser
+                    ? $"SuperUser ({user.Email})"
+                    : user.Name;
                 AccountEmail = user.Email;
                 AccountAvatar = _pocketBaseClient.Files.GetURL(user.Record!, user.Avatar);
-                Logger.LogInformation("Avatar {Url}", AccountAvatar);
             }
 
             AccountActions.Add(
                 new BindingAction(
-                    () => "Profile",
-                    ReactiveCommand.Create(() => Logger.LogInformation("Opened Profile"))
+                    () => Localizer.Get(LocaleKeys.Pages_Home_AccountMenu_Settings),
+                    ReactiveCommand.Create(() =>
+                        Dialog.ShowViewAsync<SettingsDialogView>(
+                            new DialogOptions
+                            {
+                                Title = Localizer.Get(LocaleKeys.Pages_Home_AccountMenu_Settings),
+                                Size = DialogSize.Cover,
+                                Backdrop = DialogBackdrop.Blur,
+                                ShowCloseButton = true,
+                                CanEscapeDismiss = true,
+                            }
+                        )
+                    )
                 )
             );
 
@@ -207,8 +203,6 @@ public partial class MainViewModel : NavigationViewModel
 
         _selectedPage = value;
         this.RaisePropertyChanged(nameof(SelectedPage));
-        this.RaisePropertyChanged(nameof(SelectedPageTitle));
-        this.RaisePropertyChanged(nameof(SelectedPageIconKind));
 
         if (navigate && value is not null)
         {
@@ -274,6 +268,6 @@ public partial class MainViewModel : NavigationViewModel
         public string Title => title();
         public ICommand Command { get; } = command;
 
-        private void RefreshTitle() => this.RaisePropertyChanged(nameof(Title));
+        public void RefreshTitle() => this.RaisePropertyChanged(nameof(Title));
     }
 }

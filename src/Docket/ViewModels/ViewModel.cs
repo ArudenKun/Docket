@@ -1,7 +1,6 @@
 ﻿using System.ComponentModel;
 using Alder.Avalonia.Controls;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Logging;
 using ReactiveUI;
 using ReactiveUI.Primitives.Disposables;

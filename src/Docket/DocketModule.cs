@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Configuration.Writable;
 using Docket.Core;
 using Docket.Core.IO;
+using Docket.Framework;
 using Docket.Navigation;
 using Docket.Navigation.Indicators;
 using Docket.Navigation.Regions;
@@ -11,16 +12,19 @@ using Docket.Settings;
 using Docket.ViewModels;
 using Docket.ViewModels.Pages;
 using Docket.Views;
+using Docket.VirtualFileSystem;
 using Microsoft.Extensions.DependencyInjection;
 using ReactiveUI;
 using ServiceScan.SourceGenerator;
 using Volo.Abp.Autofac;
 using Volo.Abp.Modularity;
 using Volo.Abp.VirtualFileSystem;
+using Volo.Abp.VirtualFileSystem.Embedded;
+using Volo.Abp.VirtualFileSystem.Physical;
 
 namespace Docket;
 
-[DependsOn(typeof(AbpAutofacModule), typeof(DocketCoreModule))]
+[DependsOn(typeof(AbpAutofacModule), typeof(AbpVirtualFileSystemModule), typeof(DocketCoreModule))]
 public partial class DocketModule : AbpModule
 {
     public override void PreConfigureServices(ServiceConfigurationContext context)
@@ -47,7 +51,7 @@ public partial class DocketModule : AbpModule
     {
         Configure<AbpVirtualFileSystemOptions>(options =>
         {
-            options.FileSets.AddEmbedded<DocketModule>();
+            options.FileSets.AddAsset<DocketModule>("/Assets");
         });
 
         context.Services.AddSingleton(TimeProvider.System);

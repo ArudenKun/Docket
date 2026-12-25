@@ -3,65 +3,60 @@
   xmlns="https://github.com/avaloniaui"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:alder="using:Alder.Avalonia.Controls"
-  xmlns:asynImageLoader="clr-namespace:AsyncImageLoader;assembly=AsyncImageLoader.Avalonia"
-  xmlns:core="using:Docket.Core"
+  xmlns:core="clr-namespace:Docket.Core;assembly=Docket.Core"
   xmlns:docket="https://github.com/ArudenKun/Docket"
+  x:Name="Example"
   x:DataType="docket:MainViewModel"
 >
   <UserControl.Resources>
-    <TreeDataTemplate
-      x:Key="NavigationTreeTemplate"
-      x:DataType="docket:PageViewModel"
-      ItemsSource="{Binding Children}"
-    >
-      <alder:AlderTextBlock Text="{Binding Name}" />
-    </TreeDataTemplate>
-    <!--  ReSharper disable once Xaml.StaticResourceNotResolved  -->
-    <ControlTheme
-      x:Key="NavigationRowTheme"
-      x:DataType="docket:PageViewModel"
-      BasedOn="{StaticResource {x:Type alder:AlderSidebarItem}}"
-      TargetType="alder:AlderSidebarItem"
-    >
-      <Setter Property="Icon">
-        <Template>
-          <LucideIcon Kind="{Binding IconKind}" />
-        </Template>
-      </Setter>
-      <Setter Property="RailToolTip" Value="{Binding Name}" />
-      <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
-      <Setter Property="ItemsPanel">
-        <ItemsPanelTemplate>
-          <StackPanel />
-        </ItemsPanelTemplate>
-      </Setter>
-    </ControlTheme>
-    <!--  ReSharper disable once Xaml.StaticResourceNotResolved  -->
-    <ControlTheme
-      x:Key="AccountActionTheme"
-      x:DataType="docket:MainViewModel+BindingAction"
-      BasedOn="{StaticResource AlderUserMenuItemTheme}"
-      TargetType="MenuItem"
-    >
-      <Setter Property="Header" Value="{Binding Title}" />
-      <Setter Property="Command" Value="{Binding Command}" />
-    </ControlTheme>
-    <DataTemplate x:Key="SidebarTemplate" x:DataType="docket:MainViewModel">
+    <DataTemplate x:Key="PageTemplate" x:DataType="docket:PageViewModel">
+      <StackPanel Spacing="8">
+        <alder:AlderTextBlock FontSize="24" FontWeight="SemiBold" Text="{Binding Name}" />
+      </StackPanel>
+    </DataTemplate>
+  </UserControl.Resources>
+  <alder:AlderAppLayout CornerRadius="14" SidebarCollapse="Icon">
+    <alder:AlderAppLayout.Sidebar>
       <alder:AlderSidebar
         Header="{x:Static core:DocketConsts.Name}"
         HeaderIcon="{LucideIconContent Kind=BookDashed}"
         IsSearchEnabled="True"
+        SearchPlaceholder="{Binding SearchPlaceholder}"
         SelectedItem="{Binding SelectedPage,
                                        Mode=TwoWay}"
       >
-        <alder:AlderSidebarMenu
-          ItemContainerTheme="{StaticResource NavigationRowTheme}"
-          ItemTemplate="{StaticResource NavigationTreeTemplate}"
-          ItemsSource="{Binding Pages}"
-        />
+        <alder:AlderSidebarMenu ItemsSource="{Binding Pages}">
+          <alder:AlderSidebarMenu.ItemTemplate>
+            <TreeDataTemplate x:DataType="docket:PageViewModel" ItemsSource="{Binding Children}">
+              <alder:AlderTextBlock Text="{Binding Name}" />
+            </TreeDataTemplate>
+          </alder:AlderSidebarMenu.ItemTemplate>
+          <alder:AlderSidebarMenu.ItemContainerTheme>
+            <!--  ReSharper disable once Xaml.StaticResourceNotResolved  -->
+            <ControlTheme
+              x:DataType="docket:PageViewModel"
+              BasedOn="{StaticResource {x:Type alder:AlderSidebarItem}}"
+              TargetType="alder:AlderSidebarItem"
+            >
+              <Setter Property="Icon">
+                <Template>
+                  <LucideIcon Kind="{Binding IconKind}" />
+                </Template>
+              </Setter>
+              <Setter Property="RailToolTip" Value="{Binding Name}" />
+              <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+              <Setter Property="ItemsPanel">
+                <ItemsPanelTemplate>
+                  <StackPanel />
+                </ItemsPanelTemplate>
+              </Setter>
+            </ControlTheme>
+          </alder:AlderSidebarMenu.ItemContainerTheme>
+        </alder:AlderSidebarMenu>
       </alder:AlderSidebar>
-    </DataTemplate>
-    <DataTemplate x:Key="NavbarTemplate" x:DataType="docket:MainViewModel">
+    </alder:AlderAppLayout.Sidebar>
+
+    <alder:AlderAppLayout.Navbar>
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
         <alder:AlderTextBlock
           VerticalAlignment="Center"
@@ -73,39 +68,32 @@
           Grid.Column="1"
           AutoApplyTheme="False"
           Description="{Binding AccountEmail}"
-          ItemContainerTheme="{StaticResource AccountActionTheme}"
           ItemsSource="{Binding AccountActions}"
           LogOutCommand="{Binding LogoutCommand}"
           ShowLogOut="True"
           ShowThemeSwitcher="True"
           ThemeMode="{Binding ThemeMode,
                                         Mode=TwoWay}"
-        />
+        >
+          <alder:AlderUserMenu.ItemContainerTheme>
+            <!--  ReSharper disable once Xaml.StaticResourceNotResolved  -->
+            <ControlTheme
+              x:DataType="docket:MainViewModel+BindingAction"
+              BasedOn="{StaticResource AlderUserMenuItemTheme}"
+              TargetType="MenuItem"
+            >
+              <Setter Property="Header" Value="{Binding Title}" />
+              <Setter Property="Command" Value="{Binding Command}" />
+            </ControlTheme>
+          </alder:AlderUserMenu.ItemContainerTheme>
+        </alder:AlderUserMenu>
       </Grid>
-    </DataTemplate>
-    <DataTemplate x:Key="PageTemplate" x:DataType="docket:MainViewModel">
-      <StackPanel Spacing="8">
-        <alder:AlderTextBlock
-          FontSize="24"
-          FontWeight="SemiBold"
-          Text="{Binding SelectedPage?.Name}"
-        />
-        <alder:AlderTextBlock Text="{Binding SelectedPage?.Name}" TextWrapping="Wrap" />
-        <alder:AlderTextBlock Foreground="{DynamicResource AlderMuted}" Text="Notice" />
-      </StackPanel>
-    </DataTemplate>
-  </UserControl.Resources>
-
-  <!--  Apply the chosen theme to this workspace only.  -->
-  <alder:AlderAppLayout
-    Content="{Binding}"
-    ContentTemplate="{StaticResource PageTemplate}"
-    IsSidebarOpen="{Binding IsSideBarOpen,
-                                Mode=TwoWay}"
-    Navbar="{Binding}"
-    NavbarTemplate="{StaticResource NavbarTemplate}"
-    Sidebar="{Binding}"
-    SidebarCollapse="Icon"
-    SidebarTemplate="{StaticResource SidebarTemplate}"
-  />
+    </alder:AlderAppLayout.Navbar>
+    <StackPanel Spacing="8">
+      <alder:AlderContentControl
+        Content="{Binding SelectedPage}"
+        ContentTemplate="{StaticResource PageTemplate}"
+      />
+    </StackPanel>
+  </alder:AlderAppLayout>
 </UserControl>

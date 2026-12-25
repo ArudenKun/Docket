@@ -69,7 +69,6 @@ public sealed class MainViewModelTests
         Assert.IsType<HomePageViewModel>(viewModel.Pages[0]);
         Assert.Empty(viewModel.FooterPages);
         Assert.Same(viewModel.Pages[0], viewModel.SelectedPage);
-        Assert.Equal("system", viewModel.SelectedThemeKey);
         Assert.Equal([typeof(HomePageView).GetViewId().Value], regionProxy.Navigations);
 
         region.Dispose();

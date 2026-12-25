@@ -1,0 +1,14 @@
+﻿{
+  "Name": "Docket",
+  "SideBarTemplate": {
+    "SearchPlaceholder": "Search Navigation..."
+  },
+  "Pages": {
+    "Home": {
+      "Name": "Home",
+      "AccountMenu": {
+        "Settings": "Settings"
+      }
+    }
+  }
+}

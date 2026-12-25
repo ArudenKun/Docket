@@ -1,17 +1,14 @@
 ﻿using System.Collections.ObjectModel;
 using Humanizer;
+using Jeek.Avalonia.Localization;
 using Lucide.Avalonia;
+using ReactiveUI;
 using ReactiveUI.SourceGenerators;
 
 namespace Docket.ViewModels.Pages;
 
 public abstract partial class PageViewModel : NavigationViewModel
 {
-    protected PageViewModel()
-    {
-        Name = GetType().Name.Replace("PageViewModel", string.Empty).Humanize(LetterCasing.Title);
-    }
-
     /// <summary>1
     /// The Order of the page.
     /// </summary>
@@ -20,8 +17,8 @@ public abstract partial class PageViewModel : NavigationViewModel
     /// <summary>
     /// The display name of the page.
     /// </summary>
-    [Reactive]
-    public partial string Name { get; set; }
+    public virtual string Name =>
+        GetType().Name.Replace("PageViewModel", string.Empty).Humanize(LetterCasing.Title);
 
     /// <summary>
     /// Is the Page in the footer
@@ -44,4 +41,9 @@ public abstract partial class PageViewModel : NavigationViewModel
 
     [Reactive]
     public partial bool IsExpanded { get; set; }
+
+    public void RefreshName()
+    {
+        this.RaisePropertyChanged(nameof(Name));
+    }
 }

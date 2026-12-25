@@ -99,7 +99,7 @@ public partial class LoginViewModel : NavigationViewModel
     [CustomValidation]
     public partial string EmailAddress { get; set; } =
 #if DEBUG
-        "test@test.com";
+        "admin@admin.com";
 #else
         string.Empty;
 #endif
@@ -108,7 +108,7 @@ public partial class LoginViewModel : NavigationViewModel
     [CustomValidation]
     public partial string Password { get; set; } =
 #if DEBUG
-        "test@test.com";
+        "admin@admin.com";
 #else
         string.Empty;
 #endif

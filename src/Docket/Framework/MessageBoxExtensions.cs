@@ -1,6 +1,6 @@
 ﻿using Alder.Avalonia.Controls;
 
-namespace Docket;
+namespace Docket.Framework;
 
 public static class MessageBoxExtensions
 {
