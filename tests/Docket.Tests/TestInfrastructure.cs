@@ -7,6 +7,7 @@ using System.Windows.Input;
 using AsyncNavigation.Abstractions;
 using AsyncNavigation.Core;
 using Avalonia.Threading;
+using Configuration.Writable;
 using Docket.Authentication;
 using Docket.Core.PocketBase;
 using Docket.Navigation.Regions;
@@ -601,4 +602,63 @@ public sealed class TestViewModel : ViewModel
     public void CancelBusyForTest() => CancelBusy();
 
     public ValueTask<bool> ValidateNowAsync() => ValidateViewModelAsync();
+}
+
+public sealed class RecordingWritableOptions<T>(T value) : IWritableOptions<T>
+    where T : class, new()
+{
+    private readonly Lock _gate = new();
+    private T _currentValue = value;
+    private int _saveCount;
+
+    public T CurrentValue
+    {
+        get
+        {
+            lock (_gate)
+                return _currentValue;
+        }
+    }
+
+    public IOptionsConfigurationInfo ConfigurationInfo => throw new NotSupportedException();
+
+    public int SaveCount => Volatile.Read(ref _saveCount);
+
+    public ConfigureSession<T> BeginConfigure() => throw new NotSupportedException();
+
+    public IDisposable OnChange(Action<T> listener) => NoopDisposable.Instance;
+
+    public IDisposable OnChange(Action<T, string?> listener) => NoopDisposable.Instance;
+
+    public Task SaveAsync(T newConfig, CancellationToken cancellationToken = default)
+    {
+        lock (_gate)
+            _currentValue = newConfig;
+        Interlocked.Increment(ref _saveCount);
+        return Task.CompletedTask;
+    }
+
+    public Task SaveAsync(Action<T> configUpdater, CancellationToken cancellationToken = default)
+    {
+        lock (_gate)
+        {
+            configUpdater(_currentValue);
+            Interlocked.Increment(ref _saveCount);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public Task SaveAsync(Func<T, Task> configUpdater, CancellationToken cancellationToken = default)
+    {
+        Interlocked.Increment(ref _saveCount);
+        return configUpdater(CurrentValue);
+    }
+
+    private sealed class NoopDisposable : IDisposable
+    {
+        public static readonly NoopDisposable Instance = new();
+
+        public void Dispose() { }
+    }
 }

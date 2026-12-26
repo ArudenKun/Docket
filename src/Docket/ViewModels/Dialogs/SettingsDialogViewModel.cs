@@ -1,8 +1,6 @@
 ﻿using System.Globalization;
 using Alder.Avalonia.Controls;
-using Avalonia;
 using Configuration.Writable;
-using Docket.Framework;
 using Docket.Settings;
 using Jeek.Avalonia.Localization;
 using Microsoft.Extensions.DependencyInjection;
@@ -16,7 +14,7 @@ namespace Docket.ViewModels.Dialogs;
 
 public partial class SettingsDialogViewModel : DialogViewModel
 {
-    private AlderUserThemeMode _themeMode = AlderUserThemeMode.System;
+    private readonly ThemeService _themeService;
 
     public IReadOnlyList<string> Languages { get; } = Localizer.Languages;
 
@@ -25,16 +23,8 @@ public partial class SettingsDialogViewModel : DialogViewModel
 
     public AlderUserThemeMode ThemeMode
     {
-        get => _themeMode;
-        set
-        {
-            if (_themeMode == value)
-                return;
-
-            _themeMode = value;
-            this.RaisePropertyChanged();
-            this.RaisePropertyChanged(nameof(ThemeModeKey));
-        }
+        get => _themeService.ThemeMode;
+        set => _themeService.SetThemeMode(value);
     }
 
     public string ThemeModeKey
@@ -67,17 +57,16 @@ public partial class SettingsDialogViewModel : DialogViewModel
     protected IWritableOptions<AppSettings> AppSettingsOptions =>
         LazyServiceProvider.GetRequiredService<IWritableOptions<AppSettings>>();
 
-    public SettingsDialogViewModel()
+    public SettingsDialogViewModel(ThemeService themeService)
     {
+        _themeService = themeService;
         Language = Localizer.Language;
     }
 
     protected override void Bind(MultipleDisposable disposables)
     {
-        var currentSettings = AppSettingsOptions.CurrentValue;
         Language = Localizer.Language;
-        ThemeMode = currentSettings.ThemeMode;
-        ApplyThemeMode(ThemeMode);
+        _themeService.Subscribe(OnThemeModeChanged).DisposeWith(disposables);
 
         this.WhenAnyValue(x => x.Language)
             .SubscribeAsync(async value =>
@@ -93,22 +82,11 @@ public partial class SettingsDialogViewModel : DialogViewModel
                 await AppSettingsOptions.SaveAsync(settings => settings.Language = value);
             })
             .DisposeWith(disposables);
-
-        this.WhenAnyValue(x => x.ThemeMode)
-            .SubscribeAsync(async mode =>
-            {
-                if (mode == AppSettingsOptions.CurrentValue.ThemeMode)
-                    return;
-
-                ApplyThemeMode(mode);
-                await AppSettingsOptions.SaveAsync(settings => settings.ThemeMode = mode);
-            })
-            .DisposeWith(disposables);
     }
 
-    private static void ApplyThemeMode(AlderUserThemeMode mode)
+    private void OnThemeModeChanged(AlderUserThemeMode _)
     {
-        if (Application.Current is { } application)
-            application.RequestedThemeVariant = mode.ToThemeVariant();
+        this.RaisePropertyChanged(nameof(ThemeMode));
+        this.RaisePropertyChanged(nameof(ThemeModeKey));
     }
 }

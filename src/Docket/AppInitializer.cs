@@ -10,18 +10,21 @@ using Volo.Abp.VirtualFileSystem;
 namespace Docket;
 
 [ExposeServices(typeof(IAvaloniaService))]
-public class LocalizationInitializer : IAvaloniaService, ISingletonDependency
+public class AppInitializer : IAvaloniaService, ISingletonDependency
 {
     private readonly IVirtualFileProvider _virtualFileProvider;
     private readonly AppSettings _appSettings;
+    private readonly ThemeService _themeService;
 
-    public LocalizationInitializer(
+    public AppInitializer(
         IVirtualFileProvider virtualFileProvider,
-        IOptions<AppSettings> appSettings
+        IOptions<AppSettings> appSettings,
+        ThemeService themeService
     )
     {
         _virtualFileProvider = virtualFileProvider;
         _appSettings = appSettings.Value;
+        _themeService = themeService;
     }
 
     public void Initialize(Application application)
@@ -34,5 +37,6 @@ public class LocalizationInitializer : IAvaloniaService, ISingletonDependency
 
         Localizer.SetLocalizer(new JsonLocalizer(languages) { FallbackLanguage = "en" });
         Localizer.Language = _appSettings.Language;
+        _themeService.Initialize(application);
     }
 }

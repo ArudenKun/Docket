@@ -13,7 +13,7 @@
   x:DataType="docket:MainWindowViewModel"
   CornerRadius="18"
   Icon="/Assets/avalonia-logo.ico"
-  ShowTitleBar="True"
+  ShowTitleBar="False"
   ToastSafePadding="16,76,16,16"
   TransparencyLevelHint="Transparent"
   WindowStartupLocation="CenterScreen"

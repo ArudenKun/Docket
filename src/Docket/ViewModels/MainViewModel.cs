@@ -3,9 +3,7 @@ using System.Windows.Input;
 using Alder.Avalonia.Controls;
 using AsyncAwaitBestPractices;
 using AsyncNavigation;
-using Avalonia;
 using Avalonia.Styling;
-using Configuration.Writable;
 using Docket.Core.PocketBase.Models;
 using Docket.Framework;
 using Docket.Navigation;
@@ -14,13 +12,11 @@ using Docket.Settings;
 using Docket.ViewModels.Pages;
 using Docket.Views.Dialogs;
 using Jeek.Avalonia.Localization;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using PocketBase.SDK.Abstractions;
 using ReactiveUI;
 using ReactiveUI.Primitives;
 using ReactiveUI.Primitives.Disposables;
-using ReactiveUI.Primitives.Extensions;
 using ReactiveUI.SourceGenerators;
 
 namespace Docket.ViewModels;
@@ -29,18 +25,21 @@ public partial class MainViewModel : NavigationViewModel
 {
     private readonly IReadOnlyList<PageViewModel> _allPages;
     private readonly IPocketBaseClient _pocketBaseClient;
+    private readonly ThemeService _themeService;
     private PageViewModel? _selectedPage;
     private bool _isInitialized;
     private bool _isInitializing;
 
-    public MainViewModel(IEnumerable<PageViewModel> pages, IPocketBaseClient pocketBaseClient)
+    public MainViewModel(
+        IEnumerable<PageViewModel> pages,
+        IPocketBaseClient pocketBaseClient,
+        ThemeService themeService
+    )
     {
         _allPages = [.. pages];
         _pocketBaseClient = pocketBaseClient;
+        _themeService = themeService;
     }
-
-    protected IWritableOptions<AppSettings> AppSettingsOptions =>
-        LazyServiceProvider.GetRequiredService<IWritableOptions<AppSettings>>();
 
     public IReadOnlyList<PageViewModel> Pages
     {
@@ -81,16 +80,8 @@ public partial class MainViewModel : NavigationViewModel
 
     public AlderUserThemeMode ThemeMode
     {
-        get;
-        set
-        {
-            if (field == value)
-                return;
-
-            this.RaiseAndSetIfChanged(ref field, value);
-            this.RaisePropertyChanged(nameof(PreviewTheme));
-            ApplyThemeMode(value);
-        }
+        get => _themeService.ThemeMode;
+        set => _themeService.SetThemeMode(value);
     }
 
     public ThemeVariant PreviewTheme => ThemeMode.ToThemeVariant();
@@ -112,18 +103,13 @@ public partial class MainViewModel : NavigationViewModel
 
     protected override void Bind(MultipleDisposable disposables)
     {
-        ThemeMode = AppSettingsOptions.CurrentValue.ThemeMode;
-        ApplyThemeMode(ThemeMode);
+        _themeService.Subscribe(OnThemeModeChanged).DisposeWith(disposables);
+    }
 
-        this.WhenAnyValue(x => x.ThemeMode)
-            .SubscribeAsync(async mode =>
-            {
-                if (mode == AppSettingsOptions.CurrentValue.ThemeMode)
-                    return;
-
-                await AppSettingsOptions.SaveAsync(settings => settings.ThemeMode = mode);
-            })
-            .DisposeWith(disposables);
+    private void OnThemeModeChanged(AlderUserThemeMode _)
+    {
+        this.RaisePropertyChanged(nameof(ThemeMode));
+        this.RaisePropertyChanged(nameof(PreviewTheme));
     }
 
     public override async Task OnNavigatedToAsync(NavigationContext context)
@@ -193,15 +179,6 @@ public partial class MainViewModel : NavigationViewModel
                 CanEscapeDismiss = true,
             }
         );
-
-        ThemeMode = AppSettingsOptions.CurrentValue.ThemeMode;
-        ApplyThemeMode(ThemeMode);
-    }
-
-    private static void ApplyThemeMode(AlderUserThemeMode mode)
-    {
-        if (Application.Current is { } application)
-            application.RequestedThemeVariant = mode.ToThemeVariant();
     }
 
     private void SetSelectedPage(PageViewModel? value, bool navigate)

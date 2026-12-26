@@ -10,6 +10,7 @@ using Docket.Settings;
 using Docket.ViewModels.Dialogs;
 using Jeek.Avalonia.Localization;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Volo.Abp.DependencyInjection;
 
 namespace Docket.Tests;
@@ -58,7 +59,7 @@ public sealed class LocalizationTests
             new AppSettings { Language = "en" }
         );
         using var provider = CreateProvider(options);
-        var viewModel = new SettingsDialogViewModel
+        var viewModel = new SettingsDialogViewModel(CreateThemeService(options))
         {
             LazyServiceProvider = new TransientCachedServiceProvider(provider),
         };
@@ -98,29 +99,70 @@ public sealed class LocalizationTests
             }
         );
         using var provider = CreateProvider(options);
-        var viewModel = new SettingsDialogViewModel
+        var themeService = CreateThemeService(options);
+        themeService.Initialize(Application.Current!);
+        var viewModel = new SettingsDialogViewModel(themeService)
         {
             LazyServiceProvider = new TransientCachedServiceProvider(provider),
         };
         using var activation = viewModel.Activator.Activate();
 
-        Assert.Equal(0, options.SaveCount);
-        Assert.Equal(AlderUserThemeMode.Dark, viewModel.ThemeMode);
-        Assert.Equal("dark", viewModel.ThemeModeKey);
-        Assert.Equal(ThemeVariant.Dark, Application.Current!.RequestedThemeVariant);
+        try
+        {
+            Assert.Equal(0, options.SaveCount);
+            Assert.Equal(AlderUserThemeMode.Dark, viewModel.ThemeMode);
+            Assert.Equal("dark", viewModel.ThemeModeKey);
+            Assert.Equal(ThemeVariant.Dark, Application.Current!.RequestedThemeVariant);
 
-        viewModel.ThemeModeKey = "light";
+            viewModel.ThemeModeKey = "light";
 
-        await TestWait.UntilAsync(
-            () => options.SaveCount == 1,
-            "theme settings saved"
-        );
-        Assert.Equal(AlderUserThemeMode.Light, viewModel.ThemeMode);
-        Assert.Equal("light", viewModel.ThemeModeKey);
-        Assert.Equal(ThemeVariant.Light, Application.Current.RequestedThemeVariant);
-        Assert.Equal(AlderUserThemeMode.Light, options.CurrentValue.ThemeMode);
+            await TestWait.UntilAsync(
+                () => options.SaveCount == 1,
+                "theme settings saved"
+            );
+            Assert.Equal(AlderUserThemeMode.Light, viewModel.ThemeMode);
+            Assert.Equal("light", viewModel.ThemeModeKey);
+            Assert.Equal(ThemeVariant.Light, Application.Current.RequestedThemeVariant);
+            Assert.Equal(AlderUserThemeMode.Light, options.CurrentValue.ThemeMode);
+        }
+        finally
+        {
+            Application.Current!.RequestedThemeVariant = ThemeVariant.Default;
+        }
+    }
 
-        Application.Current.RequestedThemeVariant = ThemeVariant.Default;
+    [AvaloniaFact]
+    public async Task Theme_changes_from_service_update_the_open_settings_dialog()
+    {
+        InitializeLocalizer();
+        var options = new RecordingWritableOptions<AppSettings>(new AppSettings());
+        using var provider = CreateProvider(options);
+        var themeService = CreateThemeService(options);
+        themeService.Initialize(Application.Current!);
+        var viewModel = new SettingsDialogViewModel(themeService)
+        {
+            LazyServiceProvider = new TransientCachedServiceProvider(provider),
+        };
+
+        try
+        {
+            using var activation = viewModel.Activator.Activate();
+
+            themeService.SetThemeMode(AlderUserThemeMode.Dark);
+
+            Assert.Equal(AlderUserThemeMode.Dark, viewModel.ThemeMode);
+            Assert.Equal("dark", viewModel.ThemeModeKey);
+            Assert.Equal(ThemeVariant.Dark, Application.Current!.RequestedThemeVariant);
+            await TestWait.UntilAsync(
+                () => options.SaveCount == 1,
+                "theme settings saved from service"
+            );
+            Assert.Equal(AlderUserThemeMode.Dark, options.CurrentValue.ThemeMode);
+        }
+        finally
+        {
+            Application.Current!.RequestedThemeVariant = ThemeVariant.Default;
+        }
     }
 
     [AvaloniaFact]
@@ -131,7 +173,7 @@ public sealed class LocalizationTests
             new AppSettings { Language = "en" }
         );
         using var provider = CreateProvider(options);
-        var viewModel = new SettingsDialogViewModel
+        var viewModel = new SettingsDialogViewModel(CreateThemeService(options))
         {
             LazyServiceProvider = new TransientCachedServiceProvider(provider),
         };
@@ -150,6 +192,9 @@ public sealed class LocalizationTests
         services.AddSingleton(options);
         return services.BuildServiceProvider();
     }
+
+    private static ThemeService CreateThemeService(IWritableOptions<AppSettings> options) =>
+        new(options, NullLogger<ThemeService>.Instance);
 
     private static void InitializeLocalizer()
     {
@@ -215,53 +260,4 @@ public sealed class LocalizationTests
     }
 
     private sealed record LocalizationKeyViewModel(string Key);
-
-    private sealed class RecordingWritableOptions<T>(T value) : IWritableOptions<T>
-        where T : class, new()
-    {
-        public T CurrentValue { get; private set; } = value;
-
-        public IOptionsConfigurationInfo ConfigurationInfo => throw new NotSupportedException();
-
-        public int SaveCount { get; private set; }
-
-        public ConfigureSession<T> BeginConfigure() => throw new NotSupportedException();
-
-        public IDisposable OnChange(Action<T> listener) => NoopDisposable.Instance;
-
-        public IDisposable OnChange(Action<T, string?> listener) => NoopDisposable.Instance;
-
-        public Task SaveAsync(T newConfig, CancellationToken cancellationToken = default)
-        {
-            CurrentValue = newConfig;
-            SaveCount++;
-            return Task.CompletedTask;
-        }
-
-        public Task SaveAsync(
-            Action<T> configUpdater,
-            CancellationToken cancellationToken = default
-        )
-        {
-            configUpdater(CurrentValue);
-            SaveCount++;
-            return Task.CompletedTask;
-        }
-
-        public Task SaveAsync(
-            Func<T, Task> configUpdater,
-            CancellationToken cancellationToken = default
-        )
-        {
-            SaveCount++;
-            return configUpdater(CurrentValue);
-        }
-
-        private sealed class NoopDisposable : IDisposable
-        {
-            public static readonly NoopDisposable Instance = new();
-
-            public void Dispose() { }
-        }
-    }
 }

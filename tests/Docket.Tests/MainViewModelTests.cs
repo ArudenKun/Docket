@@ -4,16 +4,19 @@ using Alder.Avalonia.Controls;
 using AsyncNavigation;
 using AsyncNavigation.Abstractions;
 using AsyncNavigation.Core;
+using Avalonia;
 using Avalonia.Headless.XUnit;
 using Docket.Authentication;
 using Docket.Navigation;
 using Docket.Navigation.Regions;
+using Docket.Settings;
 using Docket.ViewModels;
 using Docket.ViewModels.Pages;
 using Docket.Views;
 using Docket.Views.Pages;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using PocketBase.SDK;
 using PocketBase.SDK.Abstractions;
 using Volo.Abp.DependencyInjection;
@@ -126,6 +129,36 @@ public sealed class MainViewModelTests
     }
 
     [AvaloniaFact]
+    public void Theme_changes_from_service_update_the_account_menu()
+    {
+        var options = new RecordingWritableOptions<AppSettings>(new AppSettings());
+        var themeService = new ThemeService(options, NullLogger<ThemeService>.Instance);
+        var (viewModel, provider, _) = CreateSubject(
+            injectServices: true,
+            themeService: themeService
+        );
+
+        try
+        {
+            using var _ = provider;
+            using var activation = viewModel.Activator.Activate();
+            var changedProperties = new List<string?>();
+            viewModel.PropertyChanged += (_, args) => changedProperties.Add(args.PropertyName);
+
+            themeService.SetThemeMode(AlderUserThemeMode.Dark);
+
+            Assert.Equal(AlderUserThemeMode.Dark, viewModel.ThemeMode);
+            Assert.Equal(Avalonia.Styling.ThemeVariant.Dark, viewModel.PreviewTheme);
+            Assert.Contains(nameof(MainViewModel.ThemeMode), changedProperties);
+            Assert.Contains(nameof(MainViewModel.PreviewTheme), changedProperties);
+        }
+        finally
+        {
+            Application.Current!.RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Default;
+        }
+    }
+
+    [AvaloniaFact]
     public async Task OnNavigatedFromAsync_leaves_main_region_registered()
     {
         var (viewModel, provider, regionProxy) = CreateSubject(injectServices: true);
@@ -158,7 +191,11 @@ public sealed class MainViewModelTests
         MainViewModel ViewModel,
         ServiceProvider? Provider,
         TrackingRegionManagerProxy RegionProxy
-    ) CreateSubject(bool injectServices, Action<PocketBaseClient>? configureClient = null)
+    ) CreateSubject(
+        bool injectServices,
+        Action<PocketBaseClient>? configureClient = null,
+        ThemeService? themeService = null
+    )
     {
         var manager = DispatchProxy.Create<IRegionManager, TrackingRegionManagerProxy>();
         var proxy = (TrackingRegionManagerProxy)(object)manager;
@@ -196,7 +233,14 @@ public sealed class MainViewModelTests
             new HomePageViewModel(client) { LazyServiceProvider = lazyProvider },
         ];
 
-        var viewModel = new MainViewModel(pages, client) { LazyServiceProvider = lazyProvider };
+        themeService ??= new ThemeService(
+            new RecordingWritableOptions<AppSettings>(new AppSettings()),
+            NullLogger<ThemeService>.Instance
+        );
+        var viewModel = new MainViewModel(pages, client, themeService)
+        {
+            LazyServiceProvider = lazyProvider,
+        };
 
         return (viewModel, provider, proxy);
     }
