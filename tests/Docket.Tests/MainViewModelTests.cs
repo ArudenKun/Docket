@@ -117,8 +117,10 @@ public sealed class MainViewModelTests
         Assert.Equal("Jane", viewModel.AccountName);
         Assert.Equal("jane@example.com", viewModel.AccountEmail);
         Assert.EndsWith("api/files/users_collection_id/user_1/avatar.png", viewModel.AccountAvatar);
+        Assert.Equal(LocaleKeys.SideBarTemplate_SearchPlaceholder, viewModel.SearchPlaceholder);
+        Assert.Equal(LocaleKeys.Pages_Home_Name, viewModel.Pages[0].Name);
         Assert.Single(viewModel.AccountActions);
-        Assert.Equal("Profile", viewModel.AccountActions[0].Title);
+        Assert.Equal(LocaleKeys.Pages_Home_AccountMenu_Settings, viewModel.AccountActions[0].Title);
 
         region.Dispose();
     }

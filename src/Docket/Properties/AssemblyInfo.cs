@@ -1,6 +1,4 @@
 ﻿using Avalonia.Metadata;
-using Jeek.Avalonia.Localization;
-using ReactiveUI.Primitives.ObservableEvents;
 
 [assembly: XmlnsDefinition("https://github.com/ArudenKun/Docket", "Docket")]
 [assembly: XmlnsDefinition("https://github.com/ArudenKun/Docket", "Docket.Views")]
@@ -12,5 +10,3 @@ using ReactiveUI.Primitives.ObservableEvents;
 [assembly: XmlnsDefinition("https://github.com/ArudenKun/Docket", "Docket.Navigation")]
 [assembly: XmlnsDefinition("https://github.com/ArudenKun/Docket", "Docket.Navigation.Regions")]
 [assembly: XmlnsPrefix("https://github.com/ArudenKun/Docket", "docket")]
-
-[assembly: GenerateStaticEventObservables(typeof(Localizer))]

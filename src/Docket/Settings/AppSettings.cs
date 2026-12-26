@@ -1,4 +1,5 @@
-﻿using Configuration.Writable;
+﻿using Alder.Avalonia.Controls;
+using Configuration.Writable;
 
 namespace Docket.Settings;
 
@@ -6,4 +7,6 @@ namespace Docket.Settings;
 public partial class AppSettings
 {
     public string Language { get; set; } = "en";
+
+    public AlderUserThemeMode ThemeMode { get; set; } = AlderUserThemeMode.System;
 }

@@ -5,20 +5,148 @@
   xmlns:alder="clr-namespace:Alder.Avalonia.Controls;assembly=Alder.Avalonia"
   xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
   xmlns:docket="https://github.com/ArudenKun/Docket"
+  xmlns:l="using:Jeek.Avalonia.Localization"
   xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-  d:DesignHeight="450"
+  d:DesignHeight="600"
   d:DesignWidth="800"
   x:DataType="docket:SettingsDialogViewModel"
   mc:Ignorable="d"
 >
-  <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-    <alder:AlderSelect
-      ItemsSource="{Binding Languages}"
-      Label="Language"
-      PlaceholderText="Select Language"
-      SelectedValue="{Binding Language,
-                                    Mode=TwoWay}"
-      TextSelector="{Binding TextSelector}"
-    />
-  </StackPanel>
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+    <StackPanel
+      MaxWidth="720"
+      Margin="32"
+      HorizontalAlignment="Center"
+      Spacing="24"
+    >
+      <StackPanel Spacing="4">
+        <alder:AlderTextBlock
+          FontSize="28"
+          FontWeight="SemiBold"
+          Text="{l:Localize SettingsDialog.Title}"
+        />
+        <alder:AlderTypography
+          Text="{l:Localize SettingsDialog.Description}"
+          TextWrapping="Wrap"
+          Type="Body"
+          Color="Muted"
+        />
+      </StackPanel>
+
+      <StackPanel Spacing="8">
+        <alder:AlderTextBlock
+          FontSize="14"
+          FontWeight="SemiBold"
+          Text="{l:Localize SettingsDialog.Sections.Appearance}"
+        />
+        <alder:AlderCard
+          Padding="20"
+          HorizontalAlignment="Stretch"
+          Background="{DynamicResource AlderSurface}"
+          BorderBrush="{DynamicResource AlderBorder}"
+          BorderThickness="1"
+          CornerRadius="8"
+        >
+          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
+            <LucideIcon
+              Width="20"
+              Height="20"
+              VerticalAlignment="Center"
+              Kind="Palette"
+              Opacity="0.7"
+            />
+            <StackPanel
+              Grid.Column="1"
+              VerticalAlignment="Center"
+              Spacing="2"
+            >
+              <alder:AlderTextBlock
+                FontWeight="SemiBold"
+                Text="{l:Localize SettingsDialog.Theme.Label}"
+              />
+              <alder:AlderTypography
+                Text="{l:Localize SettingsDialog.Theme.Description}"
+                TextWrapping="Wrap"
+                Type="BodySmall"
+                Color="Muted"
+              />
+            </StackPanel>
+            <alder:AlderSegment
+              Grid.Column="2"
+              VerticalAlignment="Center"
+              AutomationProperties.Name="{l:Localize SettingsDialog.Theme.Label}"
+              SelectedKey="{CompiledBinding ThemeModeKey,
+                                           Mode=TwoWay}"
+            >
+              <alder:AlderSegmentItem
+                Key="system"
+                Content="{l:Localize SettingsDialog.Theme.System}"
+              />
+              <alder:AlderSegmentItem
+                Key="light"
+                Content="{l:Localize SettingsDialog.Theme.Light}"
+              />
+              <alder:AlderSegmentItem
+                Key="dark"
+                Content="{l:Localize SettingsDialog.Theme.Dark}"
+              />
+            </alder:AlderSegment>
+          </Grid>
+        </alder:AlderCard>
+      </StackPanel>
+
+      <StackPanel Spacing="8">
+        <alder:AlderTextBlock
+          FontSize="14"
+          FontWeight="SemiBold"
+          Text="{l:Localize SettingsDialog.Sections.Language}"
+        />
+        <alder:AlderCard
+          Padding="20"
+          HorizontalAlignment="Stretch"
+          Background="{DynamicResource AlderSurface}"
+          BorderBrush="{DynamicResource AlderBorder}"
+          BorderThickness="1"
+          CornerRadius="8"
+        >
+          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
+            <LucideIcon
+              Width="20"
+              Height="20"
+              VerticalAlignment="Center"
+              Kind="Languages"
+              Opacity="0.7"
+            />
+            <StackPanel
+              Grid.Column="1"
+              VerticalAlignment="Center"
+              Spacing="2"
+            >
+              <alder:AlderTextBlock
+                FontWeight="SemiBold"
+                Text="{l:Localize SettingsDialog.Language.Label}"
+              />
+              <alder:AlderTypography
+                Text="{l:Localize SettingsDialog.Language.Description}"
+                TextWrapping="Wrap"
+                Type="BodySmall"
+                Color="Muted"
+              />
+            </StackPanel>
+            <alder:AlderSelect
+              Grid.Column="2"
+              Width="220"
+              VerticalAlignment="Center"
+              AutomationProperties.Name="{l:Localize SettingsDialog.Language.Label}"
+              ItemsSource="{CompiledBinding Languages}"
+              PlaceholderText="{l:Localize SettingsDialog.Language.Placeholder}"
+              SelectedValue="{CompiledBinding Language,
+                                           Mode=TwoWay}"
+              TextSelector="{CompiledBinding TextSelector}"
+            />
+          </Grid>
+        </alder:AlderCard>
+      </StackPanel>
+    </StackPanel>
+  </ScrollViewer>
 </UserControl>

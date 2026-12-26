@@ -1,6 +1,5 @@
 ﻿using System.Collections.ObjectModel;
 using Humanizer;
-using Jeek.Avalonia.Localization;
 using Lucide.Avalonia;
 using ReactiveUI;
 using ReactiveUI.SourceGenerators;
@@ -41,9 +40,4 @@ public abstract partial class PageViewModel : NavigationViewModel
 
     [Reactive]
     public partial bool IsExpanded { get; set; }
-
-    public void RefreshName()
-    {
-        this.RaisePropertyChanged(nameof(Name));
-    }
 }

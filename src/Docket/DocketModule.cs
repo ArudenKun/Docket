@@ -1,10 +1,12 @@
-﻿using AsyncNavigation.Abstractions;
+﻿using System.Text.Json;
+using System.Text.Json.Serialization;
+using AsyncNavigation.Abstractions;
 using AsyncNavigation.Core;
 using Avalonia.Controls;
 using Configuration.Writable;
+using Configuration.Writable.FormatProvider;
 using Docket.Core;
 using Docket.Core.IO;
-using Docket.Framework;
 using Docket.Navigation;
 using Docket.Navigation.Indicators;
 using Docket.Navigation.Regions;
@@ -19,8 +21,6 @@ using ServiceScan.SourceGenerator;
 using Volo.Abp.Autofac;
 using Volo.Abp.Modularity;
 using Volo.Abp.VirtualFileSystem;
-using Volo.Abp.VirtualFileSystem.Embedded;
-using Volo.Abp.VirtualFileSystem.Physical;
 
 namespace Docket;
 
@@ -44,6 +44,15 @@ public partial class DocketModule : AbpModule
             {
                 c.UseDataAnnotationsValidation = true;
                 c.UseCustomDirectory(appPaths.Config).AddFilePath("settings.json");
+                c.FormatProvider = new JsonFormatProvider
+                {
+                    JsonSerializerOptions = new JsonSerializerOptions(
+                        JsonSerializerDefaults.General
+                    )
+                    {
+                        Converters = { new JsonStringEnumConverter() },
+                    },
+                };
             });
     }
 

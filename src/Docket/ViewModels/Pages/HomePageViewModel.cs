@@ -1,5 +1,4 @@
-﻿using Jeek.Avalonia.Localization;
-using Lucide.Avalonia;
+﻿using Lucide.Avalonia;
 using PocketBase.SDK.Abstractions;
 using ReactiveUI.SourceGenerators;
 
@@ -14,7 +13,7 @@ public partial class HomePageViewModel : PageViewModel
 
     protected IPocketBaseClient PocketBaseClient { get; }
 
-    public override string Name => Localizer.Get(LocaleKeys.Pages_Home_Name);
+    public override string Name => LocaleKeys.Pages_Home_Name;
 
     public override int Order => 0;
 

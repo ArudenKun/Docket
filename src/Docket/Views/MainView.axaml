@@ -5,13 +5,18 @@
   xmlns:alder="using:Alder.Avalonia.Controls"
   xmlns:core="clr-namespace:Docket.Core;assembly=Docket.Core"
   xmlns:docket="https://github.com/ArudenKun/Docket"
+  xmlns:l="using:Jeek.Avalonia.Localization"
   x:Name="Example"
   x:DataType="docket:MainViewModel"
 >
   <UserControl.Resources>
     <DataTemplate x:Key="PageTemplate" x:DataType="docket:PageViewModel">
       <StackPanel Spacing="8">
-        <alder:AlderTextBlock FontSize="24" FontWeight="SemiBold" Text="{Binding Name}" />
+        <alder:AlderTextBlock
+          FontSize="24"
+          FontWeight="SemiBold"
+          Text="{l:Localize {CompiledBinding Name}}"
+        />
       </StackPanel>
     </DataTemplate>
   </UserControl.Resources>
@@ -21,14 +26,14 @@
         Header="{x:Static core:DocketConsts.Name}"
         HeaderIcon="{LucideIconContent Kind=BookDashed}"
         IsSearchEnabled="True"
-        SearchPlaceholder="{Binding SearchPlaceholder}"
-        SelectedItem="{Binding SelectedPage,
-                                       Mode=TwoWay}"
+        SearchPlaceholder="{l:Localize {CompiledBinding SearchPlaceholder}}"
+        SelectedItem="{CompiledBinding SelectedPage,
+                                               Mode=TwoWay}"
       >
-        <alder:AlderSidebarMenu ItemsSource="{Binding Pages}">
+        <alder:AlderSidebarMenu ItemsSource="{CompiledBinding Pages}">
           <alder:AlderSidebarMenu.ItemTemplate>
-            <TreeDataTemplate x:DataType="docket:PageViewModel" ItemsSource="{Binding Children}">
-              <alder:AlderTextBlock Text="{Binding Name}" />
+            <TreeDataTemplate x:DataType="docket:PageViewModel" ItemsSource="{CompiledBinding Children}">
+              <alder:AlderTextBlock Text="{l:Localize {CompiledBinding Name}}" />
             </TreeDataTemplate>
           </alder:AlderSidebarMenu.ItemTemplate>
           <alder:AlderSidebarMenu.ItemContainerTheme>
@@ -40,11 +45,11 @@
             >
               <Setter Property="Icon">
                 <Template>
-                  <LucideIcon Kind="{Binding IconKind}" />
+                  <LucideIcon Kind="{CompiledBinding IconKind}" />
                 </Template>
               </Setter>
-              <Setter Property="RailToolTip" Value="{Binding Name}" />
-              <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+              <Setter Property="RailToolTip" Value="{l:Localize {CompiledBinding Name}}" />
+              <Setter Property="IsExpanded" Value="{CompiledBinding IsExpanded, Mode=TwoWay}" />
               <Setter Property="ItemsPanel">
                 <ItemsPanelTemplate>
                   <StackPanel />
@@ -61,19 +66,19 @@
         <alder:AlderTextBlock
           VerticalAlignment="Center"
           FontWeight="SemiBold"
-          Text="{Binding SelectedPage?.Name}"
+          Text="{l:Localize {CompiledBinding $parent.((docket:MainViewModel)DataContext)?.SelectedPage?.Name}}"
         />
         <alder:AlderUserMenu
-          Title="{Binding AccountName}"
+          Title="{CompiledBinding AccountName}"
           Grid.Column="1"
           AutoApplyTheme="False"
-          Description="{Binding AccountEmail}"
-          ItemsSource="{Binding AccountActions}"
-          LogOutCommand="{Binding LogoutCommand}"
+          Description="{CompiledBinding AccountEmail}"
+          ItemsSource="{CompiledBinding AccountActions}"
+          LogOutCommand="{CompiledBinding LogoutCommand}"
           ShowLogOut="True"
           ShowThemeSwitcher="True"
-          ThemeMode="{Binding ThemeMode,
-                                        Mode=TwoWay}"
+          ThemeMode="{CompiledBinding ThemeMode,
+                                                  Mode=TwoWay}"
         >
           <alder:AlderUserMenu.ItemContainerTheme>
             <!--  ReSharper disable once Xaml.StaticResourceNotResolved  -->
@@ -82,8 +87,8 @@
               BasedOn="{StaticResource AlderUserMenuItemTheme}"
               TargetType="MenuItem"
             >
-              <Setter Property="Header" Value="{Binding Title}" />
-              <Setter Property="Command" Value="{Binding Command}" />
+              <Setter Property="Header" Value="{l:Localize {CompiledBinding Title}}" />
+              <Setter Property="Command" Value="{CompiledBinding Command}" />
             </ControlTheme>
           </alder:AlderUserMenu.ItemContainerTheme>
         </alder:AlderUserMenu>
@@ -91,7 +96,7 @@
     </alder:AlderAppLayout.Navbar>
     <StackPanel Spacing="8">
       <alder:AlderContentControl
-        Content="{Binding SelectedPage}"
+        Content="{CompiledBinding SelectedPage}"
         ContentTemplate="{StaticResource PageTemplate}"
       />
     </StackPanel>

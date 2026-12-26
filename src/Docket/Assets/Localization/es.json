@@ -10,5 +10,32 @@
         "Settings": "Configuración"
       }
     }
+  },
+  "SettingsDialog": {
+    "Title": "Configuración",
+    "Description": "Administra tus preferencias de Docket.",
+    "Sections": {
+      "Appearance": "Apariencia",
+      "Language": "Idioma y región"
+    },
+    "Theme": {
+      "Label": "Tema",
+      "Description": "Elige cómo se ve Docket.",
+      "System": "Sistema",
+      "Light": "Claro",
+      "Dark": "Oscuro"
+    },
+    "Language": {
+      "Label": "Idioma",
+      "Description": "Elige el idioma que usa Docket.",
+      "Placeholder": "Seleccionar idioma"
+    }
+  },
+  "Dialogs": {
+    "Logout": {
+      "Title": "Cerrar sesión",
+      "Message": "¿Está seguro de que desea cerrar sesión?",
+      "Confirm": "Cerrar sesión"
+    }
   }
 }

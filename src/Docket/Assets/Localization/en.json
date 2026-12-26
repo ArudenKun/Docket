@@ -10,5 +10,32 @@
         "Settings": "Settings"
       }
     }
+  },
+  "SettingsDialog": {
+    "Title": "Settings",
+    "Description": "Manage your Docket preferences.",
+    "Sections": {
+      "Appearance": "Appearance",
+      "Language": "Language & region"
+    },
+    "Theme": {
+      "Label": "Theme",
+      "Description": "Choose how Docket looks.",
+      "System": "System",
+      "Light": "Light",
+      "Dark": "Dark"
+    },
+    "Language": {
+      "Label": "Language",
+      "Description": "Choose the language used in Docket.",
+      "Placeholder": "Select Language"
+    }
+  },
+  "Dialogs": {
+    "Logout": {
+      "Title": "Logout",
+      "Message": "Are you sure you want to logout?",
+      "Confirm": "Logout"
+    }
   }
 }

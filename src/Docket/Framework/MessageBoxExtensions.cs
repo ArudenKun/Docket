@@ -8,7 +8,8 @@ public static class MessageBoxExtensions
     {
         public static Task<DialogResult> ConfirmAsync(
             string message,
-            string title = "Confirm",
+            string title,
+            string confirmText,
             MessageBoxStatus status = MessageBoxStatus.Danger
         ) =>
             MessageBox.ShowAsync(
@@ -19,7 +20,7 @@ public static class MessageBoxExtensions
                     Status = status,
                     MaxWidth = 400,
                     Buttons = DialogButtons.OKCancel,
-                    PrimaryText = "Confirm",
+                    PrimaryText = confirmText,
                     ShowCloseButton = true,
                     IsDestructive = true,
                 }
