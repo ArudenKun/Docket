@@ -12,17 +12,18 @@
   x:DataType="docket:LoginViewModel"
   mc:Ignorable="d"
 >
-  <alder:AlderCard
-    Width="360"
-    Padding="28"
-    HorizontalAlignment="Center"
-    VerticalAlignment="Center"
-    chrome:WindowDecorationProperties.ElementRole="User"
-    Background="{DynamicResource AlderSurface}"
-    BorderBrush="{DynamicResource AlderBorder}"
-    BorderThickness="1"
-  >
-    <StackPanel Spacing="18">
+  <docket:BusyArea TaskRunner="{CompiledBinding LocalTaskRunner}">
+    <alder:AlderCard
+      Width="360"
+      Padding="28"
+      HorizontalAlignment="Center"
+      VerticalAlignment="Center"
+      chrome:WindowDecorationProperties.ElementRole="User"
+      Background="{DynamicResource AlderSurface}"
+      BorderBrush="{DynamicResource AlderBorder}"
+      BorderThickness="1"
+    >
+      <StackPanel Spacing="18">
       <StackPanel Spacing="6">
         <TextBlock FontSize="18" FontWeight="SemiBold" Text="Docket" />
         <TextBlock FontSize="30" FontWeight="Bold" Text="Sign In" />
@@ -38,7 +39,7 @@
         x:Name="AuthTypeSegment"
         HorizontalAlignment="Center"
         AutomationProperties.Name="Account type"
-        IsEnabled="{CompiledBinding !IsBusy}"
+        IsEnabled="{CompiledBinding !LocalTaskRunner.IsBusy}"
         SelectedKey="{CompiledBinding SelectedAuthTypeKey,
                                               Mode=TwoWay}"
       >
@@ -53,7 +54,7 @@
           Height="44"
           AutomationProperties.LabeledBy="{Binding #AccountLabel}"
           FullWidth="True"
-          IsReadOnly="{CompiledBinding IsBusy}"
+          IsReadOnly="{CompiledBinding LocalTaskRunner.IsBusy}"
           LostFocus="OnAccountFieldLostFocus"
           PlaceholderText="{CompiledBinding EmailPlaceholder}"
           ShowClearButton="True"
@@ -75,7 +76,7 @@
           Height="44"
           AutomationProperties.LabeledBy="{Binding #PasswordLabel}"
           FullWidth="True"
-          IsReadOnly="{CompiledBinding IsBusy}"
+          IsReadOnly="{CompiledBinding LocalTaskRunner.IsBusy}"
           LostFocus="OnPasswordFieldLostFocus"
           PlaceholderText="Password"
           RevealPassword="{CompiledBinding IsPasswordVisible,
@@ -103,9 +104,10 @@
         Content="Sign In"
         FullWidth="True"
         IsDefault="True"
-        IsPending="{CompiledBinding IsBusy}"
+        IsPending="{CompiledBinding LocalTaskRunner.IsBusy}"
         Variant="Primary"
       />
-    </StackPanel>
-  </alder:AlderCard>
+      </StackPanel>
+    </alder:AlderCard>
+  </docket:BusyArea>
 </UserControl>

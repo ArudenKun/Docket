@@ -1,0 +1,82 @@
+<UserControl
+  x:Class="Docket.Views.Dialogs.KanbanTaskDialogView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:alder="using:Alder.Avalonia.Controls"
+  xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+  xmlns:dialogs="clr-namespace:Docket.ViewModels.Dialogs"
+  xmlns:l="using:Jeek.Avalonia.Localization"
+  xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+  d:DesignHeight="540"
+  d:DesignWidth="560"
+  x:DataType="dialogs:KanbanTaskDialogViewModel"
+  mc:Ignorable="d"
+>
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+    <alder:AlderForm
+      x:Name="TaskForm"
+      MinWidth="360"
+      MaxWidth="560"
+      Margin="8"
+      SubmitCommand="{CompiledBinding SaveCommand}"
+    >
+      <alder:AlderFieldset Legend="{l:Localize Pages.Kanban.TaskDialog.Title}">
+        <StackPanel Spacing="12">
+          <alder:AlderTextField
+            Label="{l:Localize Pages.Kanban.TaskDialog.Title}"
+            PlaceholderText="{l:Localize Pages.Kanban.TaskDialog.TitlePlaceholder}"
+            Text="{CompiledBinding Title, Mode=TwoWay}"
+            IsRequired="True"
+            IsInvalid="{CompiledBinding HasTitleError}"
+            ErrorMessage="{CompiledBinding TitleError}"
+          />
+          <alder:AlderTextField
+            Label="{l:Localize Pages.Kanban.TaskDialog.Description}"
+            PlaceholderText="{l:Localize Pages.Kanban.TaskDialog.DescriptionPlaceholder}"
+            Text="{CompiledBinding Description, Mode=TwoWay}"
+            AcceptsReturn="True"
+            MinLines="3"
+            MaxLength="2000"
+          />
+          <alder:AlderSelect
+            Label="{l:Localize Pages.Kanban.TaskDialog.Priority}"
+            PlaceholderText="{l:Localize Pages.Kanban.TaskDialog.PriorityPlaceholder}"
+            ItemsSource="{CompiledBinding Priorities}"
+            SelectedValue="{CompiledBinding Priority, Mode=TwoWay}"
+            TextSelector="{CompiledBinding TextSelector}"
+            FullWidth="True"
+          />
+          <alder:AlderTextField
+            Label="{l:Localize Pages.Kanban.TaskDialog.Tags}"
+            PlaceholderText="{l:Localize Pages.Kanban.TaskDialog.TagsPlaceholder}"
+            Text="{CompiledBinding TagsText, Mode=TwoWay}"
+          />
+          <StackPanel Spacing="4">
+            <alder:AlderTextBlock
+              FontWeight="SemiBold"
+              Text="{l:Localize Pages.Kanban.TaskDialog.DueDate}"
+            />
+            <alder:AlderDateField
+              Value="{CompiledBinding DueDate, Mode=TwoWay}"
+              FullWidth="True"
+              AutomationProperties.Name="{l:Localize Pages.Kanban.TaskDialog.DueDate}"
+            />
+          </StackPanel>
+        </StackPanel>
+        <alder:AlderFieldset.Actions>
+          <WrapPanel ItemSpacing="8" LineSpacing="8">
+            <alder:AlderButton
+              Content="{l:Localize Pages.Kanban.Cancel}"
+              Variant="Secondary"
+              Command="{CompiledBinding CancelCommand}"
+            />
+            <alder:AlderButton
+              Content="{l:Localize Pages.Kanban.Save}"
+              Command="{CompiledBinding #TaskForm.Submit}"
+            />
+          </WrapPanel>
+        </alder:AlderFieldset.Actions>
+      </alder:AlderFieldset>
+    </alder:AlderForm>
+  </ScrollViewer>
+</UserControl>

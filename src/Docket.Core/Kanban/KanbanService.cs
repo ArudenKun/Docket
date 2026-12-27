@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using AutoInterfaceAttributes;
 using Docket.Core.PocketBase.Filters;
 using Docket.Core.PocketBase.Models;
@@ -85,6 +85,7 @@ internal sealed class KanbanService : IKanbanService, ISingletonDependency
             ["order"] = order,
             ["color"] = request.Color,
             ["wip_limit"] = request.WipLimit,
+            ["user"] = _pocketBaseClient.AuthStore.Record?.Id
         };
 
         var record = await _pocketBaseClient

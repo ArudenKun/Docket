@@ -1,0 +1,77 @@
+﻿<UserControl
+  x:Class="Docket.Controls.BusyArea"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+  xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+  xmlns:controls="clr-namespace:Docket.Controls"
+  xmlns:alder="using:Alder.Avalonia.Controls"
+  d:DesignHeight="450"
+  d:DesignWidth="800"
+  mc:Ignorable="d">
+  <UserControl.Styles>
+    <Style Selector="controls|BusyArea /template/ DockPanel#LoadingBusyArea">
+      <Setter Property="Transitions">
+        <Transitions>
+          <DoubleTransition Property="Opacity" Duration="0:0:0.3" />
+        </Transitions>
+      </Setter>
+    </Style>
+
+    <Style Selector="controls|BusyArea[IsBusy=True] /template/ DockPanel#LoadingBusyArea">
+      <Setter Property="Opacity" Value="1" />
+    </Style>
+
+    <Style Selector="controls|BusyArea[IsBusy=False] /template/ DockPanel#LoadingBusyArea">
+      <Setter Property="Opacity" Value="0" />
+    </Style>
+
+    <Style Selector="controls|BusyArea /template/ ContentControl#BusyContent">
+      <Setter Property="Transitions">
+        <Transitions>
+          <DoubleTransition Property="Opacity" Duration="0:0:0.3" />
+        </Transitions>
+      </Setter>
+    </Style>
+
+    <Style Selector="controls|BusyArea[IsBusy=True] /template/ ContentControl#BusyContent">
+      <Setter Property="Opacity" Value="0.1" />
+    </Style>
+
+    <Style Selector="controls|BusyArea[IsBusy=False] /template/ ContentControl#BusyContent">
+      <Setter Property="Opacity" Value="1" />
+    </Style>
+
+    <Style Selector="controls|BusyArea">
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Panel>
+            <ContentControl Name="BusyContent" Content="{TemplateBinding Content}" Opacity="1" />
+            <DockPanel
+              Name="LoadingBusyArea"
+              Opacity="0"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center"
+              IsHitTestVisible="{TemplateBinding IsBusy}"
+              LastChildFill="True">
+              <TextBlock
+                Margin="3"
+                DockPanel.Dock="Bottom"
+                FontWeight="DemiBold"
+                IsVisible="{TemplateBinding IsBusy}"
+                Text="{TemplateBinding BusyText}" />
+              <alder:AlderLoader
+                Width="50"
+                Height="50"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                IsHitTestVisible="False"
+                IsVisible="{TemplateBinding IsBusy}"
+                Variant="{TemplateBinding Variant}" />
+            </DockPanel>
+          </Panel>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+  </UserControl.Styles>
+</UserControl>

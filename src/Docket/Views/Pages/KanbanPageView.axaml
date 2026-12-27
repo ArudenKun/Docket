@@ -1,0 +1,198 @@
+<UserControl
+    x:Class="Docket.Views.Pages.KanbanPageView"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:alder="using:Alder.Avalonia.Controls"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:docket="https://github.com/ArudenKun/Docket"
+    xmlns:l="using:Jeek.Avalonia.Localization"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    d:DesignHeight="700"
+    d:DesignWidth="1100"
+    x:DataType="docket:KanbanPageViewModel"
+    mc:Ignorable="d">
+    <UserControl.DataTemplates>
+        <DataTemplate DataType="docket:KanbanTaskViewModel">
+            <StackPanel Orientation="Horizontal" Spacing="2">
+                <alder:AlderButton
+                    Variant="Ghost"
+                    Size="Small"
+                    IsIconOnly="True"
+                    Icon="{DynamicResource AlderIconPencil}"
+                    Command="{CompiledBinding EditCommand}"
+                    AutomationProperties.Name="{l:Localize Pages.Kanban.EditTask}"
+                    alder:AlderToolTip.Tip="{l:Localize Pages.Kanban.EditTask}" />
+                <alder:AlderButton
+                    Variant="Ghost"
+                    Size="Small"
+                    IsIconOnly="True"
+                    Color="Error"
+                    Icon="{DynamicResource AlderIconTrash}"
+                    Command="{CompiledBinding DeleteCommand}"
+                    AutomationProperties.Name="{l:Localize Pages.Kanban.DeleteTask}"
+                    alder:AlderToolTip.Tip="{l:Localize Pages.Kanban.DeleteTask}" />
+            </StackPanel>
+        </DataTemplate>
+        <DataTemplate DataType="docket:KanbanLaneViewModel">
+            <StackPanel Orientation="Horizontal" Spacing="2">
+                <alder:AlderButton
+                    Variant="Ghost"
+                    Size="Small"
+                    IsIconOnly="True"
+                    Icon="{DynamicResource AlderIconPencil}"
+                    Command="{CompiledBinding EditLaneCommand}"
+                    AutomationProperties.Name="{l:Localize Pages.Kanban.EditLane}"
+                    alder:AlderToolTip.Tip="{l:Localize Pages.Kanban.EditLane}" />
+                <alder:AlderButton
+                    Variant="Ghost"
+                    Size="Small"
+                    IsIconOnly="True"
+                    Color="Error"
+                    Icon="{DynamicResource AlderIconTrash}"
+                    Command="{CompiledBinding DeleteLaneCommand}"
+                    AutomationProperties.Name="{l:Localize Pages.Kanban.DeleteLane}"
+                    alder:AlderToolTip.Tip="{l:Localize Pages.Kanban.DeleteLane}" />
+            </StackPanel>
+        </DataTemplate>
+    </UserControl.DataTemplates>
+
+    <UserControl.Resources>
+        <DataTemplate x:Key="TaskBody" x:DataType="docket:KanbanTaskViewModel">
+            <StackPanel Spacing="8">
+                <alder:AlderTextBlock
+                    Text="{CompiledBinding Description}"
+                    IsVisible="{CompiledBinding HasDescription}"
+                    Foreground="{DynamicResource AlderMuted}"
+                    FontSize="13"
+                    MaxLines="3"
+                    TextTrimming="CharacterEllipsis"
+                    TextWrapping="Wrap" />
+                <WrapPanel IsVisible="{CompiledBinding HasTags}">
+                    <ItemsControl ItemsSource="{CompiledBinding Tags}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel ItemSpacing="4" LineSpacing="4" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                                <alder:AlderChip
+                                    Size="Small"
+                                    Variant="Secondary"
+                                    Content="{CompiledBinding}"
+                                    HorizontalAlignment="Left" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </WrapPanel>
+                <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="6">
+                    <alder:AlderChip
+                        Size="Small"
+                        Variant="Soft"
+                        Color="{CompiledBinding PriorityColor}"
+                        Content="{l:Localize {CompiledBinding PriorityKey}}"
+                        HorizontalAlignment="Left" />
+                    <StackPanel
+                        Grid.Column="1"
+                        Orientation="Horizontal"
+                        Spacing="4"
+                        VerticalAlignment="Center"
+                        IsVisible="{CompiledBinding HasDueDate}">
+                        <alder:AlderPathIcon
+                            Width="12"
+                            Height="12"
+                            Data="{DynamicResource AlderIconCalendar}"
+                            Foreground="{DynamicResource AlderMuted}" />
+                        <alder:AlderTextBlock
+                            Text="{CompiledBinding DueDateText}"
+                            FontSize="11"
+                            Foreground="{DynamicResource AlderMuted}" />
+                    </StackPanel>
+                </Grid>
+            </StackPanel>
+        </DataTemplate>
+
+        <ControlTheme
+            x:Key="BoardCardTheme"
+            TargetType="alder:AlderKanbanCard"
+            x:DataType="docket:KanbanTaskViewModel"
+            BasedOn="{StaticResource {x:Type alder:AlderKanbanCard}}">
+            <Setter Property="Header" Value="{CompiledBinding Title}" />
+            <Setter Property="Actions" Value="{CompiledBinding ActionTarget}" />
+            <Setter Property="ContentTemplate" Value="{StaticResource TaskBody}" />
+            <Setter Property="CanDrag" Value="True" />
+        </ControlTheme>
+
+        <ControlTheme
+            x:Key="BoardColumnTheme"
+            TargetType="alder:AlderKanbanColumn"
+            x:DataType="docket:KanbanLaneViewModel"
+            BasedOn="{StaticResource {x:Type alder:AlderKanbanColumn}}">
+            <Setter Property="Key" Value="{CompiledBinding Key}" />
+            <Setter Property="Header" Value="{CompiledBinding Title}" />
+            <Setter Property="HeaderAction" Value="{CompiledBinding ActionTarget}" />
+            <Setter Property="ItemsSource" Value="{CompiledBinding Tasks}" />
+            <Setter Property="AddCommand" Value="{CompiledBinding AddCommand}" />
+            <Setter Property="AddLabel" Value="{CompiledBinding AddLabel}" />
+            <Setter Property="IndicatorBrush" Value="{CompiledBinding IndicatorBrush}" />
+            <Setter Property="EmptyContent" Value="{CompiledBinding EmptyContent}" />
+            <Setter Property="ItemContainerTheme" Value="{StaticResource BoardCardTheme}" />
+            <Setter Property="MinHeight" Value="360" />
+        </ControlTheme>
+    </UserControl.Resources>
+
+    <docket:BusyArea TaskRunner="{CompiledBinding LocalTaskRunner}">
+        <Grid Margin="24" RowDefinitions="Auto,*" RowSpacing="16">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                <StackPanel Spacing="4">
+                    <alder:AlderTextBlock
+                        FontSize="26"
+                        FontWeight="SemiBold"
+                        Text="{l:Localize Pages.Kanban.Name}" />
+                    <alder:AlderTypography
+                        Type="Body"
+                        Color="Muted"
+                        Text="{l:Localize Pages.Kanban.Subtitle}" />
+                </StackPanel>
+                <alder:AlderButton
+                    Grid.Column="1"
+                    VerticalAlignment="Center"
+                    Variant="Primary"
+                    Icon="{DynamicResource AlderIconPlus}"
+                    Content="{l:Localize Pages.Kanban.NewLane}"
+                    Command="{CompiledBinding AddLaneCommand}" />
+            </Grid>
+
+            <StackPanel
+                Grid.Row="1"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Spacing="12"
+                IsVisible="{CompiledBinding IsEmpty}">
+                <alder:AlderTextBlock
+                    FontSize="18"
+                    FontWeight="SemiBold"
+                    HorizontalAlignment="Center"
+                    Text="{l:Localize Pages.Kanban.EmptyTitle}" />
+                <alder:AlderTypography
+                    Type="Body"
+                    Color="Muted"
+                    HorizontalAlignment="Center"
+                    Text="{l:Localize Pages.Kanban.EmptyDescription}" />
+                <alder:AlderButton
+                    HorizontalAlignment="Center"
+                    Variant="Primary"
+                    Icon="{DynamicResource AlderIconPlus}"
+                    Content="{l:Localize Pages.Kanban.NewLane}"
+                    Command="{CompiledBinding AddLaneCommand}" />
+            </StackPanel>
+
+            <alder:AlderKanban
+                Grid.Row="1"
+                ItemsSource="{CompiledBinding Lanes}"
+                ReorderCommand="{CompiledBinding MoveCommand}"
+                ItemContainerTheme="{StaticResource BoardColumnTheme}"
+                IsVisible="{CompiledBinding !IsEmpty}" />
+        </Grid>
+    </docket:BusyArea>
+</UserControl>

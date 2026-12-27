@@ -1,104 +1,91 @@
 <UserControl
-  x:Class="Docket.Views.MainView"
-  xmlns="https://github.com/avaloniaui"
-  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-  xmlns:alder="using:Alder.Avalonia.Controls"
-  xmlns:core="clr-namespace:Docket.Core;assembly=Docket.Core"
-  xmlns:docket="https://github.com/ArudenKun/Docket"
-  xmlns:l="using:Jeek.Avalonia.Localization"
-  x:Name="Example"
-  x:DataType="docket:MainViewModel"
->
-  <UserControl.Resources>
-    <DataTemplate x:Key="PageTemplate" x:DataType="docket:PageViewModel">
-      <StackPanel Spacing="8">
-        <alder:AlderTextBlock
-          FontSize="24"
-          FontWeight="SemiBold"
-          Text="{l:Localize {CompiledBinding Name}}"
-        />
-      </StackPanel>
-    </DataTemplate>
-  </UserControl.Resources>
-  <alder:AlderAppLayout CornerRadius="14" SidebarCollapse="Icon">
-    <alder:AlderAppLayout.Sidebar>
-      <alder:AlderSidebar
-        Header="{x:Static core:DocketConsts.Name}"
-        HeaderIcon="{LucideIconContent Kind=BookDashed}"
-        IsSearchEnabled="True"
-        SearchPlaceholder="{l:Localize {CompiledBinding SearchPlaceholder}}"
-        SelectedItem="{CompiledBinding SelectedPage,
-                                               Mode=TwoWay}"
-      >
-        <alder:AlderSidebarMenu ItemsSource="{CompiledBinding Pages}">
-          <alder:AlderSidebarMenu.ItemTemplate>
-            <TreeDataTemplate x:DataType="docket:PageViewModel" ItemsSource="{CompiledBinding Children}">
-              <alder:AlderTextBlock Text="{l:Localize {CompiledBinding Name}}" />
-            </TreeDataTemplate>
-          </alder:AlderSidebarMenu.ItemTemplate>
-          <alder:AlderSidebarMenu.ItemContainerTheme>
-            <!--  ReSharper disable once Xaml.StaticResourceNotResolved  -->
-            <ControlTheme
-              x:DataType="docket:PageViewModel"
-              BasedOn="{StaticResource {x:Type alder:AlderSidebarItem}}"
-              TargetType="alder:AlderSidebarItem"
-            >
-              <Setter Property="Icon">
-                <Template>
-                  <LucideIcon Kind="{CompiledBinding IconKind}" />
-                </Template>
-              </Setter>
-              <Setter Property="RailToolTip" Value="{l:Localize {CompiledBinding Name}}" />
-              <Setter Property="IsExpanded" Value="{CompiledBinding IsExpanded, Mode=TwoWay}" />
-              <Setter Property="ItemsPanel">
-                <ItemsPanelTemplate>
-                  <StackPanel />
-                </ItemsPanelTemplate>
-              </Setter>
-            </ControlTheme>
-          </alder:AlderSidebarMenu.ItemContainerTheme>
-        </alder:AlderSidebarMenu>
-      </alder:AlderSidebar>
-    </alder:AlderAppLayout.Sidebar>
+    x:Class="Docket.Views.MainView"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:alder="using:Alder.Avalonia.Controls"
+    xmlns:an="https://github.com/NeverMorewd/AsyncNavigation"
+    xmlns:core="clr-namespace:Docket.Core;assembly=Docket.Core"
+    xmlns:docket="https://github.com/ArudenKun/Docket"
+    xmlns:l="using:Jeek.Avalonia.Localization"
+    x:Name="Example"
+    x:DataType="docket:MainViewModel">
+    <alder:AlderAppLayout CornerRadius="14" SidebarCollapse="Icon">
+        <alder:AlderAppLayout.Sidebar>
+            <alder:AlderSidebar
+                Header="{x:Static core:DocketConsts.Name}"
+                HeaderIcon="{LucideIconContent Kind=BookDashed}"
+                IsSearchEnabled="True"
+                SearchPlaceholder="{l:Localize {CompiledBinding SearchPlaceholder}}"
+                SelectedItem="{CompiledBinding SelectedPage,
+                                               Mode=TwoWay}">
+                <alder:AlderSidebarMenu ItemsSource="{CompiledBinding Pages}">
+                    <alder:AlderSidebarMenu.ItemTemplate>
+                        <TreeDataTemplate x:DataType="docket:PageViewModel" ItemsSource="{CompiledBinding Children}">
+                            <alder:AlderTextBlock Text="{l:Localize {CompiledBinding Name}}" />
+                        </TreeDataTemplate>
+                    </alder:AlderSidebarMenu.ItemTemplate>
+                    <alder:AlderSidebarMenu.ItemContainerTheme>
+                        <!--  ReSharper disable once Xaml.StaticResourceNotResolved  -->
+                        <ControlTheme
+                            x:DataType="docket:PageViewModel"
+                            BasedOn="{StaticResource {x:Type alder:AlderSidebarItem}}"
+                            TargetType="alder:AlderSidebarItem">
+                            <Setter Property="Icon">
+                                <Template>
+                                    <LucideIcon Kind="{CompiledBinding IconKind}" />
+                                </Template>
+                            </Setter>
+                            <Setter Property="RailToolTip" Value="{l:Localize {CompiledBinding Name}}" />
+                            <Setter Property="IsExpanded" Value="{CompiledBinding IsExpanded, Mode=TwoWay}" />
+                            <Setter Property="ItemsPanel">
+                                <ItemsPanelTemplate>
+                                    <StackPanel />
+                                </ItemsPanelTemplate>
+                            </Setter>
+                        </ControlTheme>
+                    </alder:AlderSidebarMenu.ItemContainerTheme>
+                </alder:AlderSidebarMenu>
+            </alder:AlderSidebar>
+        </alder:AlderAppLayout.Sidebar>
 
-    <alder:AlderAppLayout.Navbar>
-      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-        <alder:AlderTextBlock
-          VerticalAlignment="Center"
-          FontWeight="SemiBold"
-          Text="{l:Localize {CompiledBinding $parent.((docket:MainViewModel)DataContext)?.SelectedPage?.Name}}"
-        />
-        <alder:AlderUserMenu
-          Title="{CompiledBinding AccountName}"
-          Grid.Column="1"
-          AutoApplyTheme="False"
-          Description="{CompiledBinding AccountEmail}"
-          ItemsSource="{CompiledBinding AccountActions}"
-          LogOutCommand="{CompiledBinding LogoutCommand}"
-          ShowLogOut="True"
-          ShowThemeSwitcher="True"
-          ThemeMode="{CompiledBinding ThemeMode,
-                                                  Mode=TwoWay}"
-        >
-          <alder:AlderUserMenu.ItemContainerTheme>
-            <!--  ReSharper disable once Xaml.StaticResourceNotResolved  -->
-            <ControlTheme
-              x:DataType="docket:MainViewModel+BindingAction"
-              BasedOn="{StaticResource AlderUserMenuItemTheme}"
-              TargetType="MenuItem"
-            >
-              <Setter Property="Header" Value="{l:Localize {CompiledBinding Title}}" />
-              <Setter Property="Command" Value="{CompiledBinding Command}" />
-            </ControlTheme>
-          </alder:AlderUserMenu.ItemContainerTheme>
-        </alder:AlderUserMenu>
-      </Grid>
-    </alder:AlderAppLayout.Navbar>
-    <StackPanel Spacing="8">
-      <alder:AlderContentControl
-        Content="{CompiledBinding SelectedPage}"
-        ContentTemplate="{StaticResource PageTemplate}"
-      />
-    </StackPanel>
-  </alder:AlderAppLayout>
+        <alder:AlderAppLayout.Navbar>
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <alder:AlderTextBlock
+                    VerticalAlignment="Center"
+                    FontWeight="SemiBold"
+                    Text="{l:Localize {CompiledBinding $parent.((docket:MainViewModel)DataContext)?.SelectedPage?.Name}}" />
+                <alder:AlderUserMenu
+                    Title="{CompiledBinding AccountName}"
+                    Grid.Column="1"
+                    Margin="0,0,150,0"
+                    AutoApplyTheme="False"
+                    Description="{CompiledBinding AccountEmail}"
+                    ItemsSource="{CompiledBinding AccountActions}"
+                    LogOutCommand="{CompiledBinding LogoutCommand}"
+                    ShowLogOut="True"
+                    ShowThemeSwitcher="True"
+                    ThemeMode="{CompiledBinding ThemeMode,
+                                                  Mode=TwoWay}">
+                    <alder:AlderUserMenu.ItemContainerTheme>
+                        <!--  ReSharper disable once Xaml.StaticResourceNotResolved  -->
+                        <ControlTheme
+                            x:DataType="docket:MainViewModel+BindingAction"
+                            BasedOn="{StaticResource AlderUserMenuItemTheme}"
+                            TargetType="MenuItem">
+                            <Setter Property="Header" Value="{l:Localize {CompiledBinding Title}}" />
+                            <Setter Property="Command" Value="{CompiledBinding Command}" />
+                        </ControlTheme>
+                    </alder:AlderUserMenu.ItemContainerTheme>
+                </alder:AlderUserMenu>
+            </Grid>
+        </alder:AlderAppLayout.Navbar>
+        <Panel>
+            <docket:BusyArea TaskRunner="{CompiledBinding LocalTaskRunner}">
+                <alder:AlderTransitioningContentControl
+                    an:RegionManager.RegionName="{Binding Path=Value,
+                                                      Source={x:Static docket:RegionId.Main}}"
+                    Transition="Reveal" />
+            </docket:BusyArea>
+        </Panel>
+    </alder:AlderAppLayout>
 </UserControl>

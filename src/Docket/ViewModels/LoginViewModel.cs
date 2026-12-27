@@ -1,10 +1,14 @@
-﻿using Alder.Avalonia.Controls;
+using System.ComponentModel;
+using Alder.Avalonia.Controls;
 using Docket.Authentication;
 using Docket.Navigation.Regions;
+using Docket.Tasks;
 using Docket.Views;
+using Humanizer;
 using Microsoft.Extensions.Logging;
 using ReactiveUI;
 using ReactiveUI.Primitives;
+using ReactiveUI.Primitives.Signals;
 using ReactiveUI.SourceGenerators;
 using Validly;
 using Validly.Validators;
@@ -24,17 +28,31 @@ public partial class LoginViewModel : NavigationViewModel
     {
         _authService = authService;
 
-        _canLogin = this.WhenAnyValue(
-                x => x.EmailAddress,
-                x => x.Password,
-                x => x.HasErrors,
-                x => x.IsBusy,
-                (emailAddress, password, hasErrors, isBusy) =>
-                    !isBusy
-                    && !hasErrors
-                    && !string.IsNullOrWhiteSpace(emailAddress)
-                    && !string.IsNullOrWhiteSpace(password)
+        var validInput = this.WhenAnyValue(
+            x => x.EmailAddress,
+            x => x.Password,
+            x => x.HasErrors,
+            (emailAddress, password, hasErrors) =>
+                !hasErrors
+                && !string.IsNullOrWhiteSpace(emailAddress)
+                && !string.IsNullOrWhiteSpace(password)
+        );
+
+        var isBusy = Signal
+            .FromEventPattern<PropertyChangedEventHandler, PropertyChangedEventArgs>(
+                handler => LocalTaskRunner.PropertyChanged += handler,
+                handler => LocalTaskRunner.PropertyChanged -= handler
             )
+            .Where(e =>
+                string.IsNullOrEmpty(e.EventArgs.PropertyName)
+                || e.EventArgs.PropertyName == nameof(BusyTaskRunner.IsBusy)
+            )
+            .Select(_ => LocalTaskRunner.IsBusy)
+            .StartWith(LocalTaskRunner.IsBusy)
+            .DistinctUntilChanged();
+
+        _canLogin = validInput
+            .CombineLatest(isBusy, (isValid, isBusy) => isValid && !isBusy)
             .DistinctUntilChanged();
     }
 
@@ -177,10 +195,10 @@ public partial class LoginViewModel : NavigationViewModel
     }
 
     [ReactiveCommand(CanExecute = nameof(_canLogin))]
-    private Task Login()
+    private async Task Login()
     {
         if (
-            IsBusy
+            LocalTaskRunner.IsBusy
             || HasErrors
             || string.IsNullOrWhiteSpace(EmailAddress)
             || string.IsNullOrWhiteSpace(Password)
@@ -189,12 +207,15 @@ public partial class LoginViewModel : NavigationViewModel
             Logger.LogDebug(
                 "Ignoring sign in request because validation or busy state prevents it"
             );
-            return Task.CompletedTask;
+            return;
         }
 
-        return SetBusyAsync(
+
+        await SetBusyAsync(
             async ct =>
             {
+                await Task.Delay(5.Seconds());
+
                 LoginError = null;
                 Logger.LogInformation(
                     "Sign in attempt started for {PrincipalKind}",

@@ -1,6 +1,7 @@
 ﻿using Avalonia.Metadata;
 
 [assembly: XmlnsDefinition("https://github.com/ArudenKun/Docket", "Docket")]
+[assembly: XmlnsDefinition("https://github.com/ArudenKun/Docket", "Docket.Controls")]
 [assembly: XmlnsDefinition("https://github.com/ArudenKun/Docket", "Docket.Views")]
 [assembly: XmlnsDefinition("https://github.com/ArudenKun/Docket", "Docket.Views.Pages")]
 [assembly: XmlnsDefinition("https://github.com/ArudenKun/Docket", "Docket.Views.Dialogs")]

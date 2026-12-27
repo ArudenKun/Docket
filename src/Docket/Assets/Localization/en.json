@@ -9,6 +9,65 @@
       "AccountMenu": {
         "Settings": "Settings"
       }
+    },
+    "Kanban": {
+      "Name": "Kanban",
+      "Subtitle": "Organize your tasks across lanes.",
+      "Loading": "Loading board...",
+      "Saving": "Saving...",
+      "NewLane": "New lane",
+      "EmptyTitle": "No lanes yet",
+      "EmptyDescription": "Create your first lane to start organizing tasks.",
+      "AddTask": "Add task",
+      "NoTasks": "No tasks yet",
+      "EditLane": "Edit lane",
+      "DeleteLane": "Delete lane",
+      "DeleteLaneTitle": "Delete lane",
+      "DeleteLaneMessage": "Delete lane \"{0}\"?",
+      "DeleteLaneWithTasksMessage": "Delete lane \"{0}\"? Its tasks will be moved to \"{1}\".",
+      "DeleteLaneAndTasksMessage": "Delete lane \"{0}\" and all of its tasks?",
+      "EditTask": "Edit task",
+      "DeleteTask": "Delete task",
+      "DeleteTaskTitle": "Delete task",
+      "DeleteTaskMessage": "Delete task \"{0}\"? This action cannot be undone.",
+      "DeleteConfirm": "Delete",
+      "Cancel": "Cancel",
+      "Save": "Save",
+      "Validation": {
+        "TitleRequired": "Title is required.",
+        "WipLimitInvalid": "Enter a positive whole number or leave empty.",
+        "ColorInvalid": "Enter a valid color (for example #2E88BD) or leave empty."
+      },
+      "Priorities": {
+        "Low": "Low",
+        "Medium": "Medium",
+        "High": "High",
+        "Urgent": "Urgent"
+      },
+      "TaskDialog": {
+        "NewTitle": "New task",
+        "EditTitle": "Edit task",
+        "Title": "Title",
+        "TitlePlaceholder": "What needs to be done?",
+        "Description": "Description",
+        "DescriptionPlaceholder": "Add details...",
+        "Priority": "Priority",
+        "PriorityPlaceholder": "Select priority",
+        "Tags": "Tags",
+        "TagsPlaceholder": "Comma-separated tags",
+        "DueDate": "Due date",
+        "DueDatePlaceholder": "Select a date"
+      },
+      "LaneDialog": {
+        "NewTitle": "New lane",
+        "EditTitle": "Edit lane",
+        "Title": "Title",
+        "TitlePlaceholder": "Lane name",
+        "Color": "Color",
+        "ColorPlaceholder": "#2E88BD",
+        "WipLimit": "WIP limit",
+        "WipLimitPlaceholder": "No limit"
+      }
     }
   },
   "SettingsDialog": {

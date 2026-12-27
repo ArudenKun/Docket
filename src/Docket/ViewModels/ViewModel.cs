@@ -1,10 +1,10 @@
-﻿using System.ComponentModel;
+using System.ComponentModel;
 using Alder.Avalonia.Controls;
+using Docket.Tasks;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using ReactiveUI;
 using ReactiveUI.Primitives.Disposables;
-using Volo.Abp;
 using Volo.Abp.DependencyInjection;
 
 namespace Docket.ViewModels;
@@ -15,6 +15,8 @@ public abstract partial class ViewModel
         INotifyDataErrorInfo,
         ITransientDependency
 {
+    private readonly Lazy<LocalTaskRunner> _localTaskRunner = new(() => new LocalTaskRunner());
+
     protected ViewModel()
     {
         this.WhenActivated(disposables =>
@@ -39,10 +41,14 @@ public abstract partial class ViewModel
             LoggerFactory.CreateLogger(GetType().FullName!)
         );
 
+    public LocalTaskRunner LocalTaskRunner => _localTaskRunner.Value;
+
+    public virtual RootTaskRunner RootTaskRunner =>
+        LazyServiceProvider.GetRequiredService<RootTaskRunner>();
+
     public ViewModelActivator Activator { get; } = new();
 
     #endregion
-
 
     protected virtual void Bind(MultipleDisposable disposables) { }
 
@@ -59,9 +65,12 @@ public abstract partial class ViewModel
 
         if (shouldDisplay)
         {
-            var message = ex is IUserFriendlyException or IBusinessException
-                ? ex.Message
-                : "An unexpected error occurred. Please try again.";
+            var message = ex.Message;
+
+            if (message.IsNullOrWhiteSpace())
+            {
+                message = "An unexpected error occurred. Please try again.";
+            }
 
             ToastHandle? toast = null;
             toast = Toast.Show(

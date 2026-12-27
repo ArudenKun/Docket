@@ -11,6 +11,7 @@ using Configuration.Writable;
 using Docket.Authentication;
 using Docket.Core.PocketBase;
 using Docket.Navigation.Regions;
+using Docket.Tasks;
 using Docket.ViewModels;
 using Docket.Views;
 using Microsoft.Extensions.DependencyInjection;

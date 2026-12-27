@@ -9,6 +9,65 @@
       "AccountMenu": {
         "Settings": "Configuración"
       }
+    },
+    "Kanban": {
+      "Name": "Kanban",
+      "Subtitle": "Organiza tus tareas en columnas.",
+      "Loading": "Cargando tablero...",
+      "Saving": "Guardando...",
+      "NewLane": "Nueva columna",
+      "EmptyTitle": "Aún no hay columnas",
+      "EmptyDescription": "Crea tu primera columna para empezar a organizar tareas.",
+      "AddTask": "Añadir tarea",
+      "NoTasks": "Aún no hay tareas",
+      "EditLane": "Editar columna",
+      "DeleteLane": "Eliminar columna",
+      "DeleteLaneTitle": "Eliminar columna",
+      "DeleteLaneMessage": "¿Eliminar la columna \"{0}\"?",
+      "DeleteLaneWithTasksMessage": "¿Eliminar la columna \"{0}\"? Sus tareas se moverán a \"{1}\".",
+      "DeleteLaneAndTasksMessage": "¿Eliminar la columna \"{0}\" y todas sus tareas?",
+      "EditTask": "Editar tarea",
+      "DeleteTask": "Eliminar tarea",
+      "DeleteTaskTitle": "Eliminar tarea",
+      "DeleteTaskMessage": "¿Eliminar la tarea \"{0}\"? Esta acción no se puede deshacer.",
+      "DeleteConfirm": "Eliminar",
+      "Cancel": "Cancelar",
+      "Save": "Guardar",
+      "Validation": {
+        "TitleRequired": "El título es obligatorio.",
+        "WipLimitInvalid": "Introduce un número entero positivo o déjalo vacío.",
+        "ColorInvalid": "Introduce un color válido (por ejemplo #2E88BD) o déjalo vacío."
+      },
+      "Priorities": {
+        "Low": "Baja",
+        "Medium": "Media",
+        "High": "Alta",
+        "Urgent": "Urgente"
+      },
+      "TaskDialog": {
+        "NewTitle": "Nueva tarea",
+        "EditTitle": "Editar tarea",
+        "Title": "Título",
+        "TitlePlaceholder": "¿Qué hay que hacer?",
+        "Description": "Descripción",
+        "DescriptionPlaceholder": "Añade detalles...",
+        "Priority": "Prioridad",
+        "PriorityPlaceholder": "Seleccionar prioridad",
+        "Tags": "Etiquetas",
+        "TagsPlaceholder": "Etiquetas separadas por comas",
+        "DueDate": "Fecha de vencimiento",
+        "DueDatePlaceholder": "Seleccionar fecha"
+      },
+      "LaneDialog": {
+        "NewTitle": "Nueva columna",
+        "EditTitle": "Editar columna",
+        "Title": "Título",
+        "TitlePlaceholder": "Nombre de la columna",
+        "Color": "Color",
+        "ColorPlaceholder": "#2E88BD",
+        "WipLimit": "Límite de WIP",
+        "WipLimitPlaceholder": "Sin límite"
+      }
     }
   },
   "SettingsDialog": {

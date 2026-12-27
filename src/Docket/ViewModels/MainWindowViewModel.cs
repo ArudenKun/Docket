@@ -1,22 +1,27 @@
-﻿using AsyncNavigation.Abstractions;
+using AsyncNavigation.Abstractions;
 using Docket.Navigation.Regions;
+using Docket.Tasks;
 using Docket.Views;
 using Microsoft.Extensions.Logging;
 using ReactiveUI.Primitives;
 using ReactiveUI.Primitives.Disposables;
-using ReactiveUI.Primitives.Signals;
 using Volo.Abp.DependencyInjection;
 
 namespace Docket.ViewModels;
 
 public partial class MainWindowViewModel : ViewModel, ISingletonDependency
 {
-    public MainWindowViewModel(IRegionManager regionManager)
+    private readonly RootTaskRunner _rootTaskRunner;
+
+    public MainWindowViewModel(IRegionManager regionManager, RootTaskRunner rootTaskRunner)
     {
         RegionManager = regionManager;
+        _rootTaskRunner = rootTaskRunner;
     }
 
     protected IRegionManager RegionManager { get; }
+
+    public override RootTaskRunner RootTaskRunner => _rootTaskRunner;
 
     protected override void Bind(MultipleDisposable disposables)
     {

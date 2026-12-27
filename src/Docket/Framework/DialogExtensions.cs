@@ -1,4 +1,4 @@
-﻿using Alder.Avalonia.Controls;
+using Alder.Avalonia.Controls;
 using AsyncNavigation.Abstractions;
 using Docket.Navigation.Regions;
 using Docket.ViewModels;
@@ -10,7 +10,7 @@ public static class DialogExtensions
 {
     extension(Dialog)
     {
-        public static async Task ShowViewAsync<TView>(
+        public static async Task<DialogResult> ShowViewAsync<TView>(
             DialogOptions? options = null,
             Action<ViewModel>? onDismiss = null
         )
@@ -18,8 +18,9 @@ public static class DialogExtensions
         {
             var viewId = typeof(TView).GetViewId();
             var view = AppLocator.Current.GetService<IView>(viewId.Value);
-            await Dialog.ShowModalAsync(view, options);
+            var result = await Dialog.ShowModalAsync(view, options);
             onDismiss?.Invoke((ViewModel)view!.DataContext!);
+            return result;
         }
     }
 }

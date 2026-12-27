@@ -11,6 +11,7 @@ using Docket.Navigation;
 using Docket.Navigation.Indicators;
 using Docket.Navigation.Regions;
 using Docket.Settings;
+using Docket.Tasks;
 using Docket.ViewModels;
 using Docket.ViewModels.Pages;
 using Docket.Views;
@@ -63,6 +64,7 @@ public partial class DocketModule : AbpModule
             options.FileSets.AddAsset<DocketModule>("/Assets");
         });
 
+        context.Services.AddSingleton<RootTaskRunner>();
         context.Services.AddSingleton(TimeProvider.System);
         context.Services.AddSingleton(MessageBus.Current);
 

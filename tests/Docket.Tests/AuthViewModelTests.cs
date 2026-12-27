@@ -50,7 +50,7 @@ public sealed class AuthViewModelTests
 
             Assert.Equal(expectedMessage, viewModel.LoginError);
             Assert.True(viewModel.HasLoginError);
-            Assert.False(viewModel.IsBusy);
+            Assert.False(viewModel.LocalTaskRunner.IsBusy);
             Assert.Empty(regionProxy.Navigations);
             Assert.True(logs.Contains("Sign in failed for User"));
         }
@@ -100,7 +100,7 @@ public sealed class AuthViewModelTests
         await LoginTestHelper.InvokeLoginAsync(viewModel);
 
         Assert.Null(viewModel.LoginError);
-        Assert.False(viewModel.IsBusy);
+        Assert.False(viewModel.LocalTaskRunner.IsBusy);
         Assert.Equal(token, fixture.Store.Token);
         Assert.Equal([typeof(MainView).GetViewId().Value], regionProxy.Navigations);
     }

@@ -111,8 +111,6 @@ public abstract partial class ViewModel
         if (
             string.IsNullOrEmpty(e.PropertyName)
             || e.PropertyName == nameof(HasErrors)
-            || e.PropertyName == nameof(IsBusy)
-            || e.PropertyName == nameof(BusyText)
         )
         {
             return;
