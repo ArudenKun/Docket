@@ -1,4 +1,4 @@
-﻿using System.Collections.ObjectModel;
+using System.Collections.ObjectModel;
 using System.Windows.Input;
 using Alder.Avalonia.Controls;
 using AsyncAwaitBestPractices;
@@ -144,7 +144,7 @@ public partial class MainViewModel : NavigationViewModel
             {
                 AccountName =
                     session.Kind == AuthPrincipalKind.SuperUser
-                        ? $"SuperUser ({session.Email})"
+                        ? $"{session.Email} (SuperUser)"
                         : session.Name;
                 AccountEmail = session.Email;
                 AccountAvatar = session.AvatarUrl;

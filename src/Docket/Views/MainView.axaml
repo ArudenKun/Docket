@@ -3,14 +3,15 @@
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:alder="using:Alder.Avalonia.Controls"
+    xmlns:chrome="using:Avalonia.Controls.Chrome"
     xmlns:an="https://github.com/NeverMorewd/AsyncNavigation"
     xmlns:core="clr-namespace:Docket.Core;assembly=Docket.Core"
     xmlns:docket="https://github.com/ArudenKun/Docket"
     xmlns:l="using:Jeek.Avalonia.Localization"
     x:Name="Example"
     x:DataType="docket:MainViewModel">
-    <alder:AlderAppLayout CornerRadius="14" SidebarCollapse="Icon">
-        <alder:AlderAppLayout.Sidebar>
+    <alder:AlderSidebarHost CornerRadius="14" SidebarCollapse="Icon">
+        <alder:AlderSidebarHost.Sidebar>
             <alder:AlderSidebar
                 Header="{x:Static core:DocketConsts.Name}"
                 HeaderIcon="{LucideIconContent Kind=BookDashed}"
@@ -46,39 +47,43 @@
                     </alder:AlderSidebarMenu.ItemContainerTheme>
                 </alder:AlderSidebarMenu>
             </alder:AlderSidebar>
-        </alder:AlderAppLayout.Sidebar>
+        </alder:AlderSidebarHost.Sidebar>
 
-        <alder:AlderAppLayout.Navbar>
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+        <alder:AlderSidebarHost.Navbar>
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" Height="52">
                 <alder:AlderTextBlock
                     VerticalAlignment="Center"
                     FontWeight="SemiBold"
                     Text="{l:Localize {CompiledBinding $parent.((docket:MainViewModel)DataContext)?.SelectedPage?.Name}}" />
-                <alder:AlderUserMenu
-                    Title="{CompiledBinding AccountName}"
-                    Grid.Column="1"
-                    Margin="0,0,150,0"
-                    AutoApplyTheme="False"
-                    Description="{CompiledBinding AccountEmail}"
-                    ItemsSource="{CompiledBinding AccountActions}"
-                    LogOutCommand="{CompiledBinding LogoutCommand}"
-                    ShowLogOut="True"
-                    ShowThemeSwitcher="True"
-                    ThemeMode="{CompiledBinding ThemeMode,
+                <Border Grid.Column="1" Background="Transparent"
+                        chrome:WindowDecorationProperties.ElementRole="TitleBar" />
+                <StackPanel Margin="0,0,100,0" Grid.Column="2" Orientation="Horizontal" Spacing="10"
+                            VerticalAlignment="Center">
+                    <alder:AlderUserMenu
+                        VerticalAlignment="Center"
+                        Title="{CompiledBinding AccountName}"
+                        AutoApplyTheme="False"
+                        Description="{CompiledBinding AccountEmail}"
+                        ItemsSource="{CompiledBinding AccountActions}"
+                        LogOutCommand="{CompiledBinding LogoutCommand}"
+                        ShowLogOut="True"
+                        ShowThemeSwitcher="True"
+                        ThemeMode="{CompiledBinding ThemeMode,
                                                   Mode=TwoWay}">
-                    <alder:AlderUserMenu.ItemContainerTheme>
-                        <!--  ReSharper disable once Xaml.StaticResourceNotResolved  -->
-                        <ControlTheme
-                            x:DataType="docket:MainViewModel+BindingAction"
-                            BasedOn="{StaticResource AlderUserMenuItemTheme}"
-                            TargetType="MenuItem">
-                            <Setter Property="Header" Value="{l:Localize {CompiledBinding Title}}" />
-                            <Setter Property="Command" Value="{CompiledBinding Command}" />
-                        </ControlTheme>
-                    </alder:AlderUserMenu.ItemContainerTheme>
-                </alder:AlderUserMenu>
+                        <alder:AlderUserMenu.ItemContainerTheme>
+                            <!--  ReSharper disable once Xaml.StaticResourceNotResolved  -->
+                            <ControlTheme
+                                x:DataType="docket:MainViewModel+BindingAction"
+                                BasedOn="{StaticResource AlderUserMenuItemTheme}"
+                                TargetType="MenuItem">
+                                <Setter Property="Header" Value="{l:Localize {CompiledBinding Title}}" />
+                                <Setter Property="Command" Value="{CompiledBinding Command}" />
+                            </ControlTheme>
+                        </alder:AlderUserMenu.ItemContainerTheme>
+                    </alder:AlderUserMenu>
+                </StackPanel>
             </Grid>
-        </alder:AlderAppLayout.Navbar>
+        </alder:AlderSidebarHost.Navbar>
         <Panel>
             <docket:BusyArea TaskRunner="{CompiledBinding LocalTaskRunner}">
                 <alder:AlderTransitioningContentControl
@@ -87,5 +92,5 @@
                     Transition="Reveal" />
             </docket:BusyArea>
         </Panel>
-    </alder:AlderAppLayout>
+    </alder:AlderSidebarHost>
 </UserControl>
