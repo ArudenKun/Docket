@@ -35,7 +35,6 @@ public sealed class KanbanLaneViewModel : ReactiveObject
         Title = lane.Title;
         Order = lane.Order;
         Color = lane.Color;
-        WipLimit = lane.WipLimit;
         IndicatorBrush = CreateIndicatorBrush(lane.Color, index);
 
         AddCommand = ReactiveCommand.CreateFromTask(() => addTask(this));
@@ -54,8 +53,6 @@ public sealed class KanbanLaneViewModel : ReactiveObject
     public int Order { get; }
 
     public string? Color { get; }
-
-    public int? WipLimit { get; }
 
     public IBrush IndicatorBrush { get; }
 

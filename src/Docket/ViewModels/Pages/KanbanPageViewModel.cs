@@ -47,16 +47,17 @@ public partial class KanbanPageViewModel : PageViewModel
     {
         var dialog = new KanbanLaneDialogViewModel { LazyServiceProvider = LazyServiceProvider };
 
-        if (!await ShowLaneDialogAsync(dialog, Localizer.Get(LocaleKeys.Pages_Kanban_LaneDialog_NewTitle)))
+        if (
+            !await ShowLaneDialogAsync(
+                dialog,
+                Localizer.Get(LocaleKeys.Pages_Kanban_LaneDialog_NewTitle)
+            )
+        )
             return;
 
         dialog.TryGetWipLimit(out var wipLimit);
         var color = NullIfWhiteSpace(dialog.ColorText);
-        var request = new CreateLaneRequest(
-            dialog.Title.Trim(),
-            Color: color,
-            WipLimit: wipLimit
-        );
+        var request = new CreateLaneRequest(dialog.Title.Trim(), Color: color, WipLimit: wipLimit);
 
         await SetBusyAsync(
             async cancellationToken =>
@@ -64,7 +65,8 @@ public partial class KanbanPageViewModel : PageViewModel
                 await _kanbanService.CreateLaneAsync(request, cancellationToken);
                 await LoadBoardCoreAsync(cancellationToken);
             },
-            Localizer.Get(LocaleKeys.Pages_Kanban_Saving), showException: false
+            Localizer.Get(LocaleKeys.Pages_Kanban_Saving),
+            showException: false
         );
     }
 
@@ -130,7 +132,12 @@ public partial class KanbanPageViewModel : PageViewModel
             Priority = TaskPriority.Medium,
         };
 
-        if (!await ShowTaskDialogAsync(dialog, Localizer.Get(LocaleKeys.Pages_Kanban_TaskDialog_NewTitle)))
+        if (
+            !await ShowTaskDialogAsync(
+                dialog,
+                Localizer.Get(LocaleKeys.Pages_Kanban_TaskDialog_NewTitle)
+            )
+        )
             return;
 
         var request = new CreateTaskRequest(
@@ -145,10 +152,7 @@ public partial class KanbanPageViewModel : PageViewModel
         await SetBusyAsync(
             async cancellationToken =>
             {
-                await _kanbanService.CreateTaskAsync(
-                    request,
-                    cancellationToken: cancellationToken
-                );
+                await _kanbanService.CreateTaskAsync(request, cancellationToken: cancellationToken);
                 await LoadBoardCoreAsync(cancellationToken);
             },
             Localizer.Get(LocaleKeys.Pages_Kanban_Saving)
@@ -167,7 +171,12 @@ public partial class KanbanPageViewModel : PageViewModel
             DueDate = ToDateOnly(task.DueDate),
         };
 
-        if (!await ShowTaskDialogAsync(dialog, Localizer.Get(LocaleKeys.Pages_Kanban_TaskDialog_EditTitle)))
+        if (
+            !await ShowTaskDialogAsync(
+                dialog,
+                Localizer.Get(LocaleKeys.Pages_Kanban_TaskDialog_EditTitle)
+            )
+        )
             return;
 
         var request = new UpdateTaskRequest(
@@ -220,10 +229,14 @@ public partial class KanbanPageViewModel : PageViewModel
             LazyServiceProvider = LazyServiceProvider,
             Title = lane.Title,
             ColorText = lane.Color ?? string.Empty,
-            WipLimitText = lane.WipLimit?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
         };
 
-        if (!await ShowLaneDialogAsync(dialog, Localizer.Get(LocaleKeys.Pages_Kanban_LaneDialog_EditTitle)))
+        if (
+            !await ShowLaneDialogAsync(
+                dialog,
+                Localizer.Get(LocaleKeys.Pages_Kanban_LaneDialog_EditTitle)
+            )
+        )
             return;
 
         dialog.TryGetWipLimit(out var wipLimit);
@@ -248,24 +261,25 @@ public partial class KanbanPageViewModel : PageViewModel
     private async Task DeleteLaneAsync(KanbanLaneViewModel lane)
     {
         var migrationTarget = Lanes.FirstOrDefault(other => !ReferenceEquals(other, lane));
-        var message = lane.Tasks.Count > 0
-            ? migrationTarget is not null
-                ? string.Format(
-                    CultureInfo.CurrentCulture,
-                    Localizer.Get(LocaleKeys.Pages_Kanban_DeleteLaneWithTasksMessage),
-                    lane.Title,
-                    migrationTarget.Title
-                )
+        var message =
+            lane.Tasks.Count > 0
+                ? migrationTarget is not null
+                    ? string.Format(
+                        CultureInfo.CurrentCulture,
+                        Localizer.Get(LocaleKeys.Pages_Kanban_DeleteLaneWithTasksMessage),
+                        lane.Title,
+                        migrationTarget.Title
+                    )
+                    : string.Format(
+                        CultureInfo.CurrentCulture,
+                        Localizer.Get(LocaleKeys.Pages_Kanban_DeleteLaneAndTasksMessage),
+                        lane.Title
+                    )
                 : string.Format(
                     CultureInfo.CurrentCulture,
-                    Localizer.Get(LocaleKeys.Pages_Kanban_DeleteLaneAndTasksMessage),
+                    Localizer.Get(LocaleKeys.Pages_Kanban_DeleteLaneMessage),
                     lane.Title
-                )
-            : string.Format(
-                CultureInfo.CurrentCulture,
-                Localizer.Get(LocaleKeys.Pages_Kanban_DeleteLaneMessage),
-                lane.Title
-            );
+                );
 
         var result = await MessageBox.ConfirmAsync(
             message,
@@ -303,10 +317,7 @@ public partial class KanbanPageViewModel : PageViewModel
         );
     }
 
-    private async Task<bool> ShowTaskDialogAsync(
-        KanbanTaskDialogViewModel dialog,
-        string title
-    )
+    private async Task<bool> ShowTaskDialogAsync(KanbanTaskDialogViewModel dialog, string title)
     {
         var result = await Dialog.ShowModalAsync<KanbanTaskDialogView>(
             dialog,
@@ -323,10 +334,7 @@ public partial class KanbanPageViewModel : PageViewModel
         return result is DialogResult.OK;
     }
 
-    private async Task<bool> ShowLaneDialogAsync(
-        KanbanLaneDialogViewModel dialog,
-        string title
-    )
+    private async Task<bool> ShowLaneDialogAsync(KanbanLaneDialogViewModel dialog, string title)
     {
         var result = await Dialog.ShowModalAsync<KanbanLaneDialogView>(
             dialog,
@@ -370,13 +378,7 @@ public partial class KanbanPageViewModel : PageViewModel
         foreach (var lane in board.Lanes.OrderBy(lane => lane.Order))
         {
             lanes.Add(
-                new KanbanLaneViewModel(
-                    lane,
-                    index++,
-                    AddTaskAsync,
-                    EditLaneAsync,
-                    DeleteLaneAsync
-                )
+                new KanbanLaneViewModel(lane, index++, AddTaskAsync, EditLaneAsync, DeleteLaneAsync)
             );
         }
 
@@ -385,9 +387,7 @@ public partial class KanbanPageViewModel : PageViewModel
         {
             if (lanesById.TryGetValue(task.LaneId, out var lane))
             {
-                lane.Tasks.Add(
-                    new KanbanTaskViewModel(task, EditTaskAsync, DeleteTaskAsync)
-                );
+                lane.Tasks.Add(new KanbanTaskViewModel(task, EditTaskAsync, DeleteTaskAsync));
             }
         }
 

@@ -1,64 +1,59 @@
 <UserControl
-  x:Class="Docket.Views.Dialogs.KanbanLaneDialogView"
-  xmlns="https://github.com/avaloniaui"
-  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-  xmlns:alder="using:Alder.Avalonia.Controls"
-  xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-  xmlns:dialogs="clr-namespace:Docket.ViewModels.Dialogs"
-  xmlns:l="using:Jeek.Avalonia.Localization"
-  xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-  d:DesignHeight="380"
-  d:DesignWidth="460"
-  x:DataType="dialogs:KanbanLaneDialogViewModel"
-  mc:Ignorable="d"
+    x:Class="Docket.Views.Dialogs.KanbanLaneDialogView"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:alder="using:Alder.Avalonia.Controls"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:dialogs="clr-namespace:Docket.ViewModels.Dialogs"
+    xmlns:l="using:Jeek.Avalonia.Localization"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    d:DesignHeight="380"
+    d:DesignWidth="460"
+    x:DataType="dialogs:KanbanLaneDialogViewModel"
+    mc:Ignorable="d"
 >
-  <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-    <alder:AlderForm
-      x:Name="LaneForm"
-      MinWidth="320"
-      MaxWidth="460"
-      Margin="8"
-      SubmitCommand="{CompiledBinding SaveCommand}"
-    >
-      <alder:AlderFieldset Legend="{l:Localize Pages.Kanban.LaneDialog.Title}">
-        <StackPanel Spacing="12">
-          <alder:AlderTextField
-            Label="{l:Localize Pages.Kanban.LaneDialog.Title}"
-            PlaceholderText="{l:Localize Pages.Kanban.LaneDialog.TitlePlaceholder}"
-            Text="{CompiledBinding Title, Mode=TwoWay}"
-            IsRequired="True"
-            IsInvalid="{CompiledBinding HasTitleError}"
-            ErrorMessage="{CompiledBinding TitleError}"
-          />
-          <alder:AlderTextField
-            Label="{l:Localize Pages.Kanban.LaneDialog.Color}"
-            PlaceholderText="{l:Localize Pages.Kanban.LaneDialog.ColorPlaceholder}"
-            Text="{CompiledBinding ColorText, Mode=TwoWay}"
-            IsInvalid="{CompiledBinding HasColorError}"
-            ErrorMessage="{CompiledBinding ColorError}"
-          />
-          <alder:AlderTextField
-            Label="{l:Localize Pages.Kanban.LaneDialog.WipLimit}"
-            PlaceholderText="{l:Localize Pages.Kanban.LaneDialog.WipLimitPlaceholder}"
-            Text="{CompiledBinding WipLimitText, Mode=TwoWay}"
-            IsInvalid="{CompiledBinding HasWipLimitError}"
-            ErrorMessage="{CompiledBinding WipLimitError}"
-          />
-        </StackPanel>
-        <alder:AlderFieldset.Actions>
-          <WrapPanel ItemSpacing="8" LineSpacing="8">
-            <alder:AlderButton
-              Content="{l:Localize Pages.Kanban.Cancel}"
-              Variant="Secondary"
-              Command="{CompiledBinding CancelCommand}"
-            />
-            <alder:AlderButton
-              Content="{l:Localize Pages.Kanban.Save}"
-              Command="{CompiledBinding #LaneForm.Submit}"
-            />
-          </WrapPanel>
-        </alder:AlderFieldset.Actions>
-      </alder:AlderFieldset>
-    </alder:AlderForm>
-  </ScrollViewer>
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+        <alder:AlderForm
+            x:Name="LaneForm"
+            MinWidth="320"
+            MaxWidth="460"
+            Margin="8"
+            SubmitCommand="{CompiledBinding SaveCommand}"
+        >
+            <alder:AlderFieldset Legend="{l:Localize Pages.Kanban.LaneDialog.Title}">
+                <StackPanel Spacing="12">
+                    <alder:AlderTextField
+                        ErrorMessage="{CompiledBinding TitleError}"
+                        IsInvalid="{CompiledBinding HasTitleError}"
+                        IsRequired="True"
+                        Label="{l:Localize Pages.Kanban.LaneDialog.Title}"
+                        PlaceholderText="{l:Localize Pages.Kanban.LaneDialog.TitlePlaceholder}"
+                        Text="{CompiledBinding Title,
+                                               Mode=TwoWay}"
+                    />
+                    <alder:AlderTextField
+                        ErrorMessage="{CompiledBinding ColorError}"
+                        IsInvalid="{CompiledBinding HasColorError}"
+                        Label="{l:Localize Pages.Kanban.LaneDialog.Color}"
+                        PlaceholderText="{l:Localize Pages.Kanban.LaneDialog.ColorPlaceholder}"
+                        Text="{CompiledBinding ColorText,
+                                               Mode=TwoWay}"
+                    />
+                </StackPanel>
+                <alder:AlderFieldset.Actions>
+                    <WrapPanel ItemSpacing="8" LineSpacing="8">
+                        <alder:AlderButton
+                            Command="{CompiledBinding CancelCommand}"
+                            Content="{l:Localize Pages.Kanban.Cancel}"
+                            Variant="Secondary"
+                        />
+                        <alder:AlderButton
+                            Command="{CompiledBinding #LaneForm.Submit}"
+                            Content="{l:Localize Pages.Kanban.Save}"
+                        />
+                    </WrapPanel>
+                </alder:AlderFieldset.Actions>
+            </alder:AlderFieldset>
+        </alder:AlderForm>
+    </ScrollViewer>
 </UserControl>

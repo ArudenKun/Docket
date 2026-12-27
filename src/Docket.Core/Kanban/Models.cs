@@ -8,11 +8,11 @@ public sealed record KanbanBoard(IReadOnlyList<KanbanLane> Lanes, IReadOnlyList<
 
 [PocketBaseCollection(
     "lanes",
-    ListRule = "user.id = @request.auth.id",
-    ViewRule = "user.id = @request.auth.id",
+    ListRule = "@request.auth.id != \"\" && user = @request.auth.id",
+    ViewRule = "@request.auth.id != \"\" && user = @request.auth.id",
     CreateRule = "@request.auth.id != \"\"",
-    UpdateRule = "user.id = @request.auth.id",
-    DeleteRule = "user.id = @request.auth.id"
+    UpdateRule = "@request.auth.id != \"\" && user = @request.auth.id",
+    DeleteRule = "@request.auth.id != \"\" && user = @request.auth.id"
 )]
 public sealed class KanbanLane : PocketBaseModel
 {
@@ -31,20 +31,15 @@ public sealed class KanbanLane : PocketBaseModel
     [PocketBaseText]
     [JsonPropertyName("color")]
     public string? Color { get; init; }
-
-    [PocketBaseNumber(OnlyInt = true)]
-    [JsonPropertyName("wip_limit")]
-    [JsonConverter(typeof(PocketBaseNullableIntConverter))]
-    public int? WipLimit { get; init; }
 }
 
 [PocketBaseCollection(
     "tasks",
-    ListRule = "lane.user.id = @request.auth.id",
-    ViewRule = "lane.user.id = @request.auth.id",
+    ListRule = "@request.auth.id != \"\" && lane.user.id = @request.auth.id",
+    ViewRule = "@request.auth.id != \"\" && lane.user.id = @request.auth.id",
     CreateRule = "@request.auth.id != \"\"",
-    UpdateRule = "lane.user.id = @request.auth.id",
-    DeleteRule = "lane.user.id = @request.auth.id"
+    UpdateRule = "@request.auth.id != \"\" && lane.user.id = @request.auth.id",
+    DeleteRule = "@request.auth.id != \"\" && lane.user.id = @request.auth.id"
 )]
 public sealed class KanbanTask : PocketBaseModel
 {
@@ -100,7 +95,6 @@ public sealed record KanbanTaskQuery(
     string? LaneId = null,
     string? Search = null,
     string? Priority = null,
-    string? AssigneeId = null,
     string? Tag = null,
     DateTimeOffset? DueAfter = null,
     DateTimeOffset? DueBefore = null,
@@ -129,7 +123,6 @@ public sealed record CreateTaskRequest(
     int? Order = null,
     string Priority = TaskPriority.Medium,
     IReadOnlyList<string>? Tags = null,
-    string? AssigneeId = null,
     DateTimeOffset? DueDate = null
 );
 
@@ -140,7 +133,6 @@ public sealed record UpdateTaskRequest(
     int? Order = null,
     string? Priority = null,
     IReadOnlyList<string>? Tags = null,
-    string? AssigneeId = null,
     DateTimeOffset? DueDate = null,
     bool ClearDueDate = false
 );

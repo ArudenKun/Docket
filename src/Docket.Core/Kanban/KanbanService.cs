@@ -85,7 +85,7 @@ internal sealed class KanbanService : IKanbanService, ISingletonDependency
             ["order"] = order,
             ["color"] = request.Color,
             ["wip_limit"] = request.WipLimit,
-            ["user"] = _pocketBaseClient.AuthStore.Record?.Id
+            ["user"] = _pocketBaseClient.AuthStore.Record?.Id,
         };
 
         var record = await _pocketBaseClient
@@ -274,8 +274,6 @@ internal sealed class KanbanService : IKanbanService, ISingletonDependency
             body["description"] = request.Description;
         if (request.Tags is { Count: > 0 })
             body["tags"] = request.Tags;
-        if (request.AssigneeId is not null)
-            body["assignee"] = request.AssigneeId;
         if (request.DueDate.HasValue)
             body["due_date"] = request.DueDate.Value.ToUniversalTime().ToString("O");
         if (attachments is { Count: > 0 })
@@ -312,8 +310,6 @@ internal sealed class KanbanService : IKanbanService, ISingletonDependency
             body["priority"] = request.Priority;
         if (request.Tags is not null)
             body["tags"] = request.Tags;
-        if (request.AssigneeId is not null)
-            body["assignee"] = request.AssigneeId;
 
         if (request.ClearDueDate)
             body["due_date"] = null;
@@ -679,9 +675,6 @@ internal sealed class KanbanService : IKanbanService, ISingletonDependency
             )
             .When(!string.IsNullOrWhiteSpace(query.Priority), f =>
                 f.Equal(t => t.Priority, query.Priority!)
-            )
-            .When(!string.IsNullOrWhiteSpace(query.AssigneeId), f =>
-                f.Equal(t => t.AssigneeId, query.AssigneeId!)
             )
             // `tags` is a JSON field, so PocketBase treats it as a single serialized value.
             // Match the quoted JSON string to avoid substring matches such as "urgent" in "not-urgent".
