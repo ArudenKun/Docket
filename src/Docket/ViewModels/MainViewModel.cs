@@ -4,7 +4,7 @@ using Alder.Avalonia.Controls;
 using AsyncAwaitBestPractices;
 using AsyncNavigation;
 using Avalonia.Styling;
-using Docket.Core.PocketBase.Models;
+using Docket.Authentication;
 using Docket.Framework;
 using Docket.Navigation;
 using Docket.Navigation.Regions;
@@ -13,7 +13,6 @@ using Docket.ViewModels.Pages;
 using Docket.Views.Dialogs;
 using Jeek.Avalonia.Localization;
 using Microsoft.Extensions.Logging;
-using PocketBase.SDK.Abstractions;
 using ReactiveUI;
 using ReactiveUI.Primitives;
 using ReactiveUI.Primitives.Disposables;
@@ -24,7 +23,7 @@ namespace Docket.ViewModels;
 public partial class MainViewModel : NavigationViewModel
 {
     private readonly IReadOnlyList<PageViewModel> _allPages;
-    private readonly IPocketBaseClient _pocketBaseClient;
+    private readonly AuthService _authService;
     private readonly ThemeService _themeService;
     private PageViewModel? _selectedPage;
     private bool _isInitialized;
@@ -32,12 +31,12 @@ public partial class MainViewModel : NavigationViewModel
 
     public MainViewModel(
         IEnumerable<PageViewModel> pages,
-        IPocketBaseClient pocketBaseClient,
+        AuthService authService,
         ThemeService themeService
     )
     {
         _allPages = [.. pages];
-        _pocketBaseClient = pocketBaseClient;
+        _authService = authService;
         _themeService = themeService;
     }
 
@@ -141,14 +140,14 @@ public partial class MainViewModel : NavigationViewModel
                 .. visiblePages.Where(page => page.IsFooter).OrderBy(x => x.Order),
             ];
 
-            if (_pocketBaseClient.AuthStore.Record is { } record)
+            if (_authService.GetCurrentSession() is { } session)
             {
-                var user = record.ToModel<PocketBaseUser>();
-                AccountName = _pocketBaseClient.AuthStore.IsSuperuser
-                    ? $"SuperUser ({user.Email})"
-                    : user.Name;
-                AccountEmail = user.Email;
-                AccountAvatar = _pocketBaseClient.Files.GetURL(user.Record!, user.Avatar);
+                AccountName =
+                    session.Kind == AuthPrincipalKind.SuperUser
+                        ? $"SuperUser ({session.Email})"
+                        : session.Name;
+                AccountEmail = session.Email;
+                AccountAvatar = session.AvatarUrl;
             }
 
             AccountActions.Add(
@@ -209,11 +208,7 @@ public partial class MainViewModel : NavigationViewModel
         if (result is not DialogResult.OK)
             return;
 
-        var authStore = _pocketBaseClient.AuthStore;
-        if (authStore.IsValid || authStore.Record is not null)
-        {
-            authStore.Clear();
-        }
+        _authService.SignOut();
     }
 
     private async Task NavigateToPageAsync(

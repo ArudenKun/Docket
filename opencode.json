@@ -1,0 +1,12 @@
+{
+  "mcp": {
+    "servers": {
+      "passenger": {
+        "type": "local",
+        "command": ["C:\\Users\\alden\\scoop\\apps\\passenger\\0.5.10\\Passenger.exe", "--mcp-attach"],
+        "codemode": false,
+        "timeout": { "execution": 1800000 }
+      }
+    }
+  }
+}

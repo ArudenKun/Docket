@@ -3,8 +3,7 @@
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:themes="clr-namespace:Alder.Avalonia.Themes;assembly=Alder.Avalonia"
   x:Class="Docket.App"
-  RequestedThemeVariant="Default"
->
+  RequestedThemeVariant="Default">
   <!-- "Default" ThemeVariant follows system theme variant. "Dark" or "Light" are other available options. -->
 
   <Application.Styles>

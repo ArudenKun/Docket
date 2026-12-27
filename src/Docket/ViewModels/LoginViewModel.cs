@@ -1,10 +1,8 @@
 ﻿using Alder.Avalonia.Controls;
 using Docket.Authentication;
-using Docket.Core.PocketBase;
 using Docket.Navigation.Regions;
 using Docket.Views;
 using Microsoft.Extensions.Logging;
-using PocketBase.SDK.Abstractions;
 using ReactiveUI;
 using ReactiveUI.Primitives;
 using ReactiveUI.SourceGenerators;
@@ -17,13 +15,14 @@ namespace Docket.ViewModels;
 [Validatable(NoAutoValidators = true)]
 public partial class LoginViewModel : NavigationViewModel
 {
+    private readonly AuthService _authService;
     private readonly IObservable<bool> _canLogin;
     private bool _emailTouched;
     private bool _passwordTouched;
 
-    public LoginViewModel(IPocketBaseClient pocketBaseClient)
+    public LoginViewModel(AuthService authService)
     {
-        PocketBaseClient = pocketBaseClient;
+        _authService = authService;
 
         _canLogin = this.WhenAnyValue(
                 x => x.EmailAddress,
@@ -38,8 +37,6 @@ public partial class LoginViewModel : NavigationViewModel
             )
             .DistinctUntilChanged();
     }
-
-    protected IPocketBaseClient PocketBaseClient { get; }
 
     public AuthPrincipalKind SelectedAuthType
     {
@@ -206,21 +203,16 @@ public partial class LoginViewModel : NavigationViewModel
 
                 try
                 {
-                    if (SelectedAuthType == AuthPrincipalKind.SuperUser)
+                    var result = await _authService.SignInAsync(
+                        SelectedAuthType,
+                        EmailAddress,
+                        Password,
+                        ct
+                    );
+                    if (!result.IsSuccess)
                     {
-                        await PocketBaseClient.SuperUsers.AuthWithPasswordAsync(
-                            EmailAddress.Trim(),
-                            Password.Trim(),
-                            cancellationToken: ct
-                        );
-                    }
-                    else
-                    {
-                        await PocketBaseClient.Users.AuthWithPasswordAsync(
-                            EmailAddress.Trim(),
-                            Password,
-                            cancellationToken: ct
-                        );
+                        HandleLoginFailure(result.Failure ?? AuthFailureReason.Unknown);
+                        return;
                     }
 
                     Logger.LogInformation(
@@ -262,10 +254,6 @@ public partial class LoginViewModel : NavigationViewModel
                     );
                     throw;
                 }
-                catch (PocketBaseException ex)
-                {
-                    HandleLoginFailure(ex);
-                }
                 catch (Exception exception)
                 {
                     Logger.LogError(
@@ -282,36 +270,22 @@ public partial class LoginViewModel : NavigationViewModel
         );
     }
 
-    private void HandleLoginFailure(PocketBaseException ex)
+    private void HandleLoginFailure(AuthFailureReason reason)
     {
-        var message = ex.Message;
-
-        if (!string.IsNullOrWhiteSpace(message))
-        {
-            Logger.LogWarning(
-                "Sign in failed for {PrincipalKind} with status {Status}: {Reason}",
-                SelectedAuthType,
-                ex.Status,
-                message
-            );
-        }
-        else
-        {
-            Logger.LogWarning(
-                "Sign in failed for {PrincipalKind} with status {Status}",
-                SelectedAuthType,
-                ex.Status
-            );
-        }
-
-        ShowLoginError(GetLoginFailureMessage(ex));
+        Logger.LogWarning(
+            "Sign in failed for {PrincipalKind} with reason {Reason}",
+            SelectedAuthType,
+            reason
+        );
+        ShowLoginError(GetLoginFailureMessage(reason));
     }
 
-    private static string GetLoginFailureMessage(PocketBaseException ex) =>
-        ex.Status switch
+    private static string GetLoginFailureMessage(AuthFailureReason reason) =>
+        reason switch
         {
-            400 or 401 or 403 => "Sign in failed. Please check your email address and password.",
-            0 or 502 or 503 or 504 =>
+            AuthFailureReason.InvalidCredentials =>
+                "Sign in failed. Please check your email address and password.",
+            AuthFailureReason.ServerUnavailable =>
                 "Unable to reach the server. Check your connection and try again.",
             _ => "Sign in failed. Please try again.",
         };

@@ -427,8 +427,9 @@ public sealed class AuthTestEnvironment : IAsyncDisposable
             logs.CreateLogger<AuthNavigationService>()
         );
         var activity = new UserActivityMonitor(clock);
+        var authService = new AuthService(client, logs.CreateLogger<AuthService>());
         var monitor = new AuthSessionMonitor(
-            client,
+            authService,
             activity,
             navigation,
             Options.Create(options ?? MonitorOptions.Create()),

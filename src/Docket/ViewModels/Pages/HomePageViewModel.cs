@@ -1,17 +1,17 @@
-﻿using Lucide.Avalonia;
-using PocketBase.SDK.Abstractions;
+﻿using Docket.Authentication;
+using Lucide.Avalonia;
 using ReactiveUI.SourceGenerators;
 
 namespace Docket.ViewModels.Pages;
 
 public partial class HomePageViewModel : PageViewModel
 {
-    public HomePageViewModel(IPocketBaseClient pocketBaseClient)
-    {
-        PocketBaseClient = pocketBaseClient;
-    }
+    private readonly AuthService _authService;
 
-    protected IPocketBaseClient PocketBaseClient { get; }
+    public HomePageViewModel(AuthService authService)
+    {
+        _authService = authService;
+    }
 
     public override string Name => LocaleKeys.Pages_Home_Name;
 
@@ -20,8 +20,8 @@ public partial class HomePageViewModel : PageViewModel
     public override LucideIconKind IconKind { get; protected set; } = LucideIconKind.House;
 
     [ReactiveCommand]
-    private async Task SignOutAsync()
+    private void SignOut()
     {
-        PocketBaseClient.AuthStore.Clear();
+        _authService.SignOut();
     }
 }

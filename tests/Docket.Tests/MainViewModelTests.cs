@@ -206,6 +206,7 @@ public sealed class MainViewModelTests
             new PocketBaseOptions { BaseUrl = "http://localhost" }
         );
         configureClient?.Invoke(client);
+        var authService = new AuthService(client, logs.CreateLogger<AuthService>());
         var authNav = new AuthNavigationService(
             new RegionProvider(manager),
             logs.CreateLogger<AuthNavigationService>()
@@ -230,14 +231,14 @@ public sealed class MainViewModelTests
 
         PageViewModel[] pages =
         [
-            new HomePageViewModel(client) { LazyServiceProvider = lazyProvider },
+            new HomePageViewModel(authService) { LazyServiceProvider = lazyProvider },
         ];
 
         themeService ??= new ThemeService(
             new RecordingWritableOptions<AppSettings>(new AppSettings()),
             NullLogger<ThemeService>.Instance
         );
-        var viewModel = new MainViewModel(pages, client, themeService)
+        var viewModel = new MainViewModel(pages, authService, themeService)
         {
             LazyServiceProvider = lazyProvider,
         };

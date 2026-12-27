@@ -18,7 +18,7 @@ public sealed class AuthSessionMonitor : IHostedService, IDisposable, ISingleton
 
     private static readonly AsyncLocal<RefreshOrigin?> ActiveRefreshOrigin = new();
 
-    private readonly IPocketBaseClient _pocketBaseClient;
+    private readonly AuthService _authService;
     private readonly UserActivityMonitor _activityMonitor;
     private readonly AuthNavigationService _navigationService;
     private readonly AuthSessionOptions _options;
@@ -50,7 +50,7 @@ public sealed class AuthSessionMonitor : IHostedService, IDisposable, ISingleton
     private long _stateVersion;
 
     public AuthSessionMonitor(
-        IPocketBaseClient pocketBaseClient,
+        AuthService authService,
         UserActivityMonitor activityMonitor,
         AuthNavigationService navigationService,
         IOptions<AuthSessionOptions> options,
@@ -58,7 +58,7 @@ public sealed class AuthSessionMonitor : IHostedService, IDisposable, ISingleton
         ILogger<AuthSessionMonitor> logger
     )
     {
-        _pocketBaseClient = pocketBaseClient;
+        _authService = authService;
         _activityMonitor = activityMonitor;
         _navigationService = navigationService;
         _options = options.Value;
@@ -67,11 +67,8 @@ public sealed class AuthSessionMonitor : IHostedService, IDisposable, ISingleton
 
         // Seed state before the UI starts navigating so existing sessions are recognized
         // even if the Avalonia window loads before StartAsync runs.
-        UpdateState(
-            _pocketBaseClient.AuthStore.Token,
-            _pocketBaseClient.AuthStore.Record,
-            fromRefresh: false
-        );
+        var session = _authService.GetSessionState();
+        UpdateState(session.Token, session.Record, fromRefresh: false);
     }
 
     public bool IsAuthenticated
@@ -92,12 +89,9 @@ public sealed class AuthSessionMonitor : IHostedService, IDisposable, ISingleton
 
         _logger.LogInformation("Starting authentication session monitor");
 
-        _authStoreSubscription = _pocketBaseClient.AuthStore.OnChange(OnAuthStoreChanged);
-        UpdateState(
-            _pocketBaseClient.AuthStore.Token,
-            _pocketBaseClient.AuthStore.Record,
-            fromRefresh: false
-        );
+        _authStoreSubscription = _authService.OnSessionChanged(OnAuthStoreChanged);
+        var session = _authService.GetSessionState();
+        UpdateState(session.Token, session.Record, fromRefresh: false);
 
         string? token;
         long version;
@@ -318,10 +312,13 @@ public sealed class AuthSessionMonitor : IHostedService, IDisposable, ISingleton
             ActiveRefreshOrigin.Value = null;
             try
             {
-                var authStore = _pocketBaseClient.AuthStore;
-                if (string.Equals(authStore.Token, token ?? string.Empty, StringComparison.Ordinal))
+                var currentToken = _authService.GetSessionState().Token;
+                if (
+                    acceptedToken is not null
+                    && string.Equals(currentToken, token ?? string.Empty, StringComparison.Ordinal)
+                )
                 {
-                    authStore.Save(acceptedToken, acceptedRecord);
+                    _authService.RestoreSession(acceptedToken, acceptedRecord);
                 }
             }
             finally
@@ -545,7 +542,7 @@ public sealed class AuthSessionMonitor : IHostedService, IDisposable, ISingleton
     {
         if (
             !string.Equals(
-                _pocketBaseClient.AuthStore.Token,
+                _authService.GetSessionState().Token,
                 expectedToken,
                 StringComparison.Ordinal
             )
@@ -592,23 +589,15 @@ public sealed class AuthSessionMonitor : IHostedService, IDisposable, ISingleton
 
         try
         {
-            RecordAuthResponse<RecordModel> response;
+            string refreshedToken;
             var previousOrigin = ActiveRefreshOrigin.Value;
             ActiveRefreshOrigin.Value = origin;
             try
             {
-                if (principalKind == AuthPrincipalKind.SuperUser)
-                {
-                    response = await _pocketBaseClient.SuperUsers.AuthRefreshAsync(
-                        cancellationToken: refreshCts.Token
-                    );
-                }
-                else
-                {
-                    response = await _pocketBaseClient.Users.AuthRefreshAsync(
-                        cancellationToken: refreshCts.Token
-                    );
-                }
+                refreshedToken = await _authService.RefreshSessionAsync(
+                    principalKind,
+                    refreshCts.Token
+                );
             }
             finally
             {
@@ -625,10 +614,10 @@ public sealed class AuthSessionMonitor : IHostedService, IDisposable, ISingleton
                 authenticated = IsAuthenticatedCoreLocked();
                 principalMatches = _principalKind == principalKind;
                 tokenMatchesStore =
-                    !string.IsNullOrWhiteSpace(response.Token)
+                    !string.IsNullOrWhiteSpace(refreshedToken)
                     && string.Equals(
-                        _pocketBaseClient.AuthStore.Token,
-                        response.Token,
+                        _authService.GetSessionState().Token,
+                        refreshedToken,
                         StringComparison.Ordinal
                     );
             }
@@ -879,8 +868,8 @@ public sealed class AuthSessionMonitor : IHostedService, IDisposable, ISingleton
             }
         }
 
-        var authStore = _pocketBaseClient.AuthStore;
-        if (!string.Equals(authStore.Token, tokenToEnd ?? string.Empty, StringComparison.Ordinal))
+        var session = _authService.GetSessionState();
+        if (!string.Equals(session.Token, tokenToEnd ?? string.Empty, StringComparison.Ordinal))
         {
             // The store was replaced by a newer login while this session was ending.
             _logger.LogDebug(
@@ -922,8 +911,8 @@ public sealed class AuthSessionMonitor : IHostedService, IDisposable, ISingleton
 
     private void ClearUnusableAuthStateIfNeeded(string? expectedToken, long expectedStateVersion)
     {
-        var authStore = _pocketBaseClient.AuthStore;
-        if (authStore.Token.Length == 0 && authStore.Record is null)
+        var session = _authService.GetSessionState();
+        if (session.Token.Length == 0 && session.Record is null)
             return;
 
         lock (_stateLock)
@@ -932,7 +921,7 @@ public sealed class AuthSessionMonitor : IHostedService, IDisposable, ISingleton
                 _stateVersion != expectedStateVersion
                 || IsAuthenticatedCoreLocked()
                 || !string.Equals(
-                    authStore.Token,
+                    session.Token,
                     expectedToken ?? string.Empty,
                     StringComparison.Ordinal
                 )
@@ -948,11 +937,7 @@ public sealed class AuthSessionMonitor : IHostedService, IDisposable, ISingleton
 
     private void ClearAuthStore()
     {
-        var authStore = _pocketBaseClient.AuthStore;
-        if (authStore.Token.Length == 0 && authStore.Record is null)
-            return;
-
-        authStore.Clear();
+        _authService.ClearSession();
     }
 
     private void ResetSessionStateCore()
