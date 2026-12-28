@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using Alder.Avalonia.Controls;
 using Configuration.Writable;
 using Docket.Settings;
@@ -10,9 +10,9 @@ using ReactiveUI.Primitives.Disposables;
 using ReactiveUI.Primitives.Extensions;
 using ReactiveUI.SourceGenerators;
 
-namespace Docket.ViewModels.Dialogs;
+namespace Docket.ViewModels.Modals;
 
-public partial class SettingsDialogViewModel : DialogViewModel
+public partial class SettingsModalViewModel : ModalViewModel
 {
     private readonly ThemeService _themeService;
 
@@ -57,7 +57,7 @@ public partial class SettingsDialogViewModel : DialogViewModel
     protected IWritableOptions<AppSettings> AppSettingsOptions =>
         LazyServiceProvider.GetRequiredService<IWritableOptions<AppSettings>>();
 
-    public SettingsDialogViewModel(ThemeService themeService)
+    public SettingsModalViewModel(ThemeService themeService)
     {
         _themeService = themeService;
         Language = Localizer.Language;

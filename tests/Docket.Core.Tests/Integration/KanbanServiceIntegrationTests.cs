@@ -19,7 +19,7 @@ public sealed class KanbanServiceIntegrationTests
     public async ValueTask InitializeAsync()
     {
         await _fixture.ResetDataAsync();
-        _client = await _fixture.CreateClientAsync();
+        _client = await _fixture.CreateUserClientAsync();
         _service = new KanbanService(_client);
     }
 
@@ -30,16 +30,15 @@ public sealed class KanbanServiceIntegrationTests
     }
 
     [Fact]
-    public async Task Lane_crud_persists_fields_auto_order_and_clear_wip_limit()
+    public async Task Lane_crud_persists_fields_and_auto_order()
     {
         var first = await _service.CreateLaneAsync(
-            new CreateLaneRequest("  Todo  ", Color: "#112233", WipLimit: 5)
+            new CreateLaneRequest("  Todo  ", Color: "#112233")
         );
 
         Assert.Equal("Todo", first.Title);
         Assert.Equal(0, first.Order);
         Assert.Equal("#112233", first.Color);
-        Assert.Equal(5, first.WipLimit);
         Assert.NotEqual(default, first.Created);
         Assert.NotEqual(default, first.Updated);
         Assert.NotNull(first.Record);
@@ -47,13 +46,11 @@ public sealed class KanbanServiceIntegrationTests
 
         var second = await _service.CreateLaneAsync(new CreateLaneRequest("Done"));
         Assert.Equal(1, second.Order);
-        Assert.Null(second.WipLimit);
 
         var fetched = await _service.GetLaneAsync(first.Id);
         Assert.Equal(first.Id, fetched.Id);
         Assert.Equal("Todo", fetched.Title);
         Assert.Equal("#112233", fetched.Color);
-        Assert.Equal(5, fetched.WipLimit);
         Assert.NotNull(fetched.Record);
 
         var lanes = await _service.GetLanesAsync();
@@ -62,22 +59,12 @@ public sealed class KanbanServiceIntegrationTests
 
         var updated = await _service.UpdateLaneAsync(
             first.Id,
-            new UpdateLaneRequest(Title: " In Progress ", Order: 5, Color: "#445566", WipLimit: 3)
+            new UpdateLaneRequest(Title: " In Progress ", Order: 5, Color: "#445566")
         );
 
         Assert.Equal("In Progress", updated.Title);
         Assert.Equal(5, updated.Order);
         Assert.Equal("#445566", updated.Color);
-        Assert.Equal(3, updated.WipLimit);
-
-        var cleared = await _service.UpdateLaneAsync(
-            first.Id,
-            new UpdateLaneRequest(ClearWipLimit: true)
-        );
-
-        Assert.Null(cleared.WipLimit);
-        Assert.Equal("In Progress", cleared.Title);
-        Assert.Equal(5, cleared.Order);
 
         var unchanged = await _service.UpdateLaneAsync(first.Id, new UpdateLaneRequest());
         Assert.Equal("In Progress", unchanged.Title);
@@ -153,7 +140,6 @@ public sealed class KanbanServiceIntegrationTests
                 Description: "Details",
                 Priority: TaskPriority.High,
                 Tags: ["bug", "ui"],
-                AssigneeId: "user_1",
                 DueDate: due
             )
         );
@@ -164,7 +150,6 @@ public sealed class KanbanServiceIntegrationTests
         Assert.Equal("Details", full.Description);
         Assert.Equal(TaskPriority.High, full.Priority);
         Assert.Equal(["bug", "ui"], full.Tags);
-        Assert.Equal("user_1", full.AssigneeId);
         Assert.Equal(due, full.DueDate);
         Assert.Empty(full.Attachments);
         Assert.NotNull(full.Record);
@@ -174,7 +159,6 @@ public sealed class KanbanServiceIntegrationTests
         Assert.Equal(1, minimal.Order);
         Assert.Equal(TaskPriority.Medium, minimal.Priority);
         Assert.True(string.IsNullOrEmpty(minimal.Description));
-        Assert.True(string.IsNullOrEmpty(minimal.AssigneeId));
         Assert.Null(minimal.DueDate);
         Assert.Empty(minimal.Attachments);
         Assert.Empty(minimal.Tags);
@@ -195,7 +179,6 @@ public sealed class KanbanServiceIntegrationTests
                 Description: "New details",
                 Priority: TaskPriority.Urgent,
                 Tags: ["x"],
-                AssigneeId: "user_2",
                 DueDate: newDue
             )
         );
@@ -204,7 +187,6 @@ public sealed class KanbanServiceIntegrationTests
         Assert.Equal("New details", updated.Description);
         Assert.Equal(TaskPriority.Urgent, updated.Priority);
         Assert.Equal(["x"], updated.Tags);
-        Assert.Equal("user_2", updated.AssigneeId);
         Assert.Equal(newDue, updated.DueDate);
         Assert.Equal(lane.Id, updated.LaneId);
         Assert.Equal(0, updated.Order);
@@ -219,7 +201,6 @@ public sealed class KanbanServiceIntegrationTests
         var unchanged = await _service.UpdateTaskAsync(full.Id, new UpdateTaskRequest());
         Assert.Equal("Updated", unchanged.Title);
         Assert.Equal("New details", unchanged.Description);
-        Assert.Equal("user_2", unchanged.AssigneeId);
     }
 
     [Fact]
@@ -235,7 +216,6 @@ public sealed class KanbanServiceIntegrationTests
                 Description: "auth bug",
                 Priority: TaskPriority.High,
                 Tags: ["urgent", "ui"],
-                AssigneeId: "user_1",
                 DueDate: new DateTimeOffset(2026, 1, 10, 0, 0, 0, TimeSpan.Zero)
             )
         );
@@ -246,7 +226,6 @@ public sealed class KanbanServiceIntegrationTests
                 Description: "api docs",
                 Priority: TaskPriority.Low,
                 Tags: ["backend"],
-                AssigneeId: "user_2",
                 DueDate: new DateTimeOffset(2026, 3, 1, 0, 0, 0, TimeSpan.Zero)
             )
         );
@@ -255,16 +234,14 @@ public sealed class KanbanServiceIntegrationTests
                 "Other",
                 laneB.Id,
                 Priority: TaskPriority.Medium,
-                Tags: ["urgent"],
-                AssigneeId: "user_1"
+                Tags: ["urgent"]
             )
         );
         await _service.CreateTaskAsync(
             new CreateTaskRequest(
                 "Substring tag",
                 laneB.Id,
-                Tags: ["not-urgent"],
-                AssigneeId: "user_2"
+                Tags: ["not-urgent"]
             )
         );
 
@@ -273,10 +250,6 @@ public sealed class KanbanServiceIntegrationTests
 
         Assert.Equal([high.Id, docs.Id], await QueryIds(new KanbanTaskQuery(LaneId: laneA.Id)));
         Assert.Equal([high.Id], await QueryIds(new KanbanTaskQuery(Priority: TaskPriority.High)));
-        Assert.Equal(
-            [high.Id, other.Id],
-            await QueryIds(new KanbanTaskQuery(AssigneeId: "user_1"))
-        );
         Assert.Equal([high.Id, other.Id], await QueryIds(new KanbanTaskQuery(Tag: "urgent")));
         Assert.Equal(
             [docs.Id],

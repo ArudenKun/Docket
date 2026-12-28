@@ -27,8 +27,7 @@ public class KanbanServiceTests
         string id,
         int order,
         string title = "Lane",
-        string? color = null,
-        int? wipLimit = null
+        string? color = null
     ) =>
         new()
         {
@@ -38,7 +37,6 @@ public class KanbanServiceTests
             ["title"] = title,
             ["order"] = order,
             ["color"] = color,
-            ["wip_limit"] = wipLimit,
             ["created"] = "2026-01-01T00:00:00.000Z",
             ["updated"] = "2026-01-01T00:00:00.000Z",
         };
@@ -60,7 +58,6 @@ public class KanbanServiceTests
             ["order"] = order,
             ["priority"] = TaskPriority.Medium,
             ["tags"] = Array.Empty<string>(),
-            ["assignee"] = null,
             ["due_date"] = null,
             ["attachments"] = Array.Empty<string>(),
             ["created"] = "2026-01-01T00:00:00.000Z",
@@ -119,7 +116,7 @@ public class KanbanServiceTests
         var (service, transport) = CreateService(request =>
         {
             Assert.Equal($"{LanesPath}/lane%201", request.Path);
-            return FakePocketBaseTransport.Json(Lane("lane 1", 3, "Work", "#fff", 5));
+            return FakePocketBaseTransport.Json(Lane("lane 1", 3, "Work", "#fff"));
         });
 
         var lane = await service.GetLaneAsync("lane 1");
@@ -128,7 +125,6 @@ public class KanbanServiceTests
         Assert.Equal("Work", lane.Title);
         Assert.Equal(3, lane.Order);
         Assert.Equal("#fff", lane.Color);
-        Assert.Equal(5, lane.WipLimit);
         Assert.NotNull(lane.Record);
         Assert.Equal("lanes", lane.Record!.CollectionName);
         Assert.NotEmpty(transport.Requests);
@@ -156,13 +152,13 @@ public class KanbanServiceTests
             Assert.Equal("New lane", body["title"]);
             Assert.Equal(5, body["order"]);
             Assert.Equal("#abc", body["color"]);
-            Assert.Equal(3, body["wip_limit"]);
+            Assert.Equal(["title", "order", "color", "user"], body.Keys.ToArray());
 
-            return FakePocketBaseTransport.Json(Lane("lane_new", 5, "New lane", "#abc", 3));
+            return FakePocketBaseTransport.Json(Lane("lane_new", 5, "New lane", "#abc"));
         });
 
         var lane = await service.CreateLaneAsync(
-            new CreateLaneRequest("  New lane  ", Color: "#abc", WipLimit: 3)
+            new CreateLaneRequest("  New lane  ", Color: "#abc")
         );
 
         Assert.Equal("lane_new", lane.Id);
@@ -183,7 +179,6 @@ public class KanbanServiceTests
             var body = request.BodyAsDictionary();
             Assert.Equal(0, body["order"]);
             Assert.Null(body["color"]);
-            Assert.Null(body["wip_limit"]);
             return FakePocketBaseTransport.Json(Lane("lane_new", 0, "Lane"));
         });
 
@@ -203,7 +198,7 @@ public class KanbanServiceTests
     }
 
     [Fact]
-    public async Task UpdateLaneAsync_sends_only_provided_fields_and_clear_wip_limit()
+    public async Task UpdateLaneAsync_sends_only_provided_fields()
     {
         var (service, transport) = CreateService(request =>
         {
@@ -211,17 +206,16 @@ public class KanbanServiceTests
             Assert.Equal($"{LanesPath}/lane_1", request.Path);
 
             var body = request.BodyAsDictionary();
-            Assert.Equal(["title", "order", "wip_limit"], body.Keys.ToArray());
+            Assert.Equal(["title", "order"], body.Keys.ToArray());
             Assert.Equal("Renamed", body["title"]);
             Assert.Equal(2, body["order"]);
-            Assert.Null(body["wip_limit"]);
 
             return FakePocketBaseTransport.Json(Lane("lane_1", 2, "Renamed"));
         });
 
         var lane = await service.UpdateLaneAsync(
             "lane_1",
-            new UpdateLaneRequest(Title: " Renamed ", Order: 2, WipLimit: 7, ClearWipLimit: true)
+            new UpdateLaneRequest(Title: " Renamed ", Order: 2)
         );
 
         Assert.Equal("Renamed", lane.Title);
@@ -376,7 +370,6 @@ public class KanbanServiceTests
             LaneId: "lane_1",
             Search: "  fix bug  ",
             Priority: TaskPriority.High,
-            AssigneeId: "user_1",
             Tag: "urgent",
             DueAfter: new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero),
             DueBefore: new DateTimeOffset(2026, 2, 3, 4, 5, 6, TimeSpan.Zero),
@@ -390,7 +383,7 @@ public class KanbanServiceTests
             Assert.Equal("order,created", request.QueryValue("sort"));
             Assert.Equal("lane", request.QueryValue("expand"));
             Assert.Equal(
-                "lane = 'lane_1' && priority = 'high' && assignee = 'user_1' && tags ?~ '\"urgent\"' && due_date != '' && due_date >= '2026-01-02 03:04:05.000Z' && due_date <= '2026-02-03 04:05:06.000Z' && (title ~ 'fix bug' || description ~ 'fix bug')",
+                "lane = 'lane_1' && priority = 'high' && tags ?~ '\"urgent\"' && due_date != '' && due_date >= '2026-01-02 03:04:05.000Z' && due_date <= '2026-02-03 04:05:06.000Z' && (title ~ 'fix bug' || description ~ 'fix bug')",
                 request.QueryValue("filter")
             );
             return FakePocketBaseTransport.List([Task("t1", "lane_1", 0)]);
@@ -468,7 +461,6 @@ public class KanbanServiceTests
             Assert.Equal(TaskPriority.High, body["priority"]);
             Assert.Equal("Description", body["description"]);
             Assert.Equal(["bug", "ui"], Assert.IsAssignableFrom<IEnumerable<string>>(body["tags"]));
-            Assert.Equal("user_2", body["assignee"]);
             Assert.Equal("2026-03-04T03:06:07.0000000+00:00", body["due_date"]);
             Assert.Same(attachments, body["attachments"]);
             return FakePocketBaseTransport.Json(Task("t_new", "lane_1", 8, "Task title"));
@@ -481,7 +473,6 @@ public class KanbanServiceTests
                 Description: "Description",
                 Priority: TaskPriority.High,
                 Tags: ["bug", "ui"],
-                AssigneeId: "user_2",
                 DueDate: due
             ),
             attachments
@@ -541,7 +532,6 @@ public class KanbanServiceTests
                     "order",
                     "priority",
                     "tags",
-                    "assignee",
                     "due_date",
                 ],
                 body.Keys.ToArray()
@@ -562,7 +552,6 @@ public class KanbanServiceTests
                 Order: 2,
                 Priority: TaskPriority.Urgent,
                 Tags: ["x"],
-                AssigneeId: "u1",
                 DueDate: due
             )
         );

@@ -35,7 +35,6 @@
       "Save": "Guardar",
       "Validation": {
         "TitleRequired": "El título es obligatorio.",
-        "WipLimitInvalid": "Introduce un número entero positivo o déjalo vacío.",
         "ColorInvalid": "Introduce un color válido (por ejemplo #2E88BD) o déjalo vacío."
       },
       "Priorities": {
@@ -64,9 +63,7 @@
         "Title": "Título",
         "TitlePlaceholder": "Nombre de la columna",
         "Color": "Color",
-        "ColorPlaceholder": "#2E88BD",
-        "WipLimit": "Límite de WIP",
-        "WipLimitPlaceholder": "Sin límite"
+        "ColorPlaceholder": "#2E88BD"
       }
     }
   },

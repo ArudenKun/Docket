@@ -15,6 +15,7 @@ public sealed class PocketBaseSchemaMigratorTests
         var schemas = PocketBaseSchemaBuilder.DiscoverModels(typeof(PocketBaseModel).Assembly);
         var lanes = Assert.Single(schemas, schema => schema.Name == "lanes");
         var tasks = Assert.Single(schemas, schema => schema.Name == "tasks");
+        var users = Assert.Single(schemas, schema => schema.Name == "users");
 
         var stored = new List<JsonObject>();
         var postPayloads = new List<JsonObject>();
@@ -43,7 +44,12 @@ public sealed class PocketBaseSchemaMigratorTests
 
                     var created = (JsonObject)body.DeepClone();
                     var name = body["name"]!.GetValue<string>();
-                    created["id"] = name == "lanes" ? "col_lanes" : "col_tasks";
+                    created["id"] = name switch
+                    {
+                        "lanes" => "col_lanes",
+                        "tasks" => "col_tasks",
+                        _ => "col_users",
+                    };
                     stored.Add(created);
                     return ToElement(created);
                 }
@@ -55,9 +61,12 @@ public sealed class PocketBaseSchemaMigratorTests
         };
 
         var migrator = new PocketBaseSchemaMigrator(transport);
-        var plan = await migrator.MigrateAsync([tasks, lanes]);
+        var plan = await migrator.MigrateAsync([tasks, lanes, users]);
 
-        Assert.Equal(["lanes", "tasks"], plan.Collections.Select(collection => collection.Name));
+        Assert.Equal(
+            ["users", "lanes", "tasks"],
+            plan.Collections.Select(collection => collection.Name)
+        );
         Assert.All(
             plan.Collections,
             collection =>
@@ -67,11 +76,11 @@ public sealed class PocketBaseSchemaMigratorTests
                 Assert.Contains("updated", collection.AddedFields);
             }
         );
-        Assert.Equal(2, plan.CreatedCount);
+        Assert.Equal(3, plan.CreatedCount);
 
-        Assert.Equal(["lanes", "tasks"], postPayloads.Select(GetName));
+        Assert.Equal(["users", "lanes", "tasks"], postPayloads.Select(GetName));
 
-        var lanesFields = postPayloads[0]["fields"]!.AsArray();
+        var lanesFields = postPayloads[1]["fields"]!.AsArray();
         Assert.Contains(
             lanesFields.OfType<JsonObject>(),
             field => field["name"]!.GetValue<string>() == "created" && field["type"]!.GetValue<string>() == "autodate"
@@ -81,7 +90,7 @@ public sealed class PocketBaseSchemaMigratorTests
             field => field["name"]!.GetValue<string>() == "updated" && field["type"]!.GetValue<string>() == "autodate"
         );
 
-        var tasksFields = postPayloads[1]["fields"]!.AsArray();
+        var tasksFields = postPayloads[2]["fields"]!.AsArray();
         var laneField = Assert.Single(
             tasksFields.OfType<JsonObject>(),
             field => field["name"]!.GetValue<string>() == "lane"
@@ -99,7 +108,7 @@ public sealed class PocketBaseSchemaMigratorTests
         Assert.Equal(5 * 1024 * 1024, attachmentsField["maxSize"]!.GetValue<int>());
 
         Assert.Single(transport.Requests, request => request.Method == "GET");
-        Assert.Equal(2, transport.Requests.Count(request => request.Method == "POST"));
+        Assert.Equal(3, transport.Requests.Count(request => request.Method == "POST"));
         Assert.DoesNotContain(transport.Requests, request => request.Method == "PATCH");
     }
 

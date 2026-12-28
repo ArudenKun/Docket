@@ -1,348 +1,320 @@
-﻿using System.Diagnostics.CodeAnalysis;
 using Alder.Avalonia.Controls;
-using AsyncNavigation;
 using AsyncNavigation.Abstractions;
-using AsyncNavigation.Core;
 using Avalonia.Controls;
-using Docket.Navigation.Regions;
-using Docket.Views;
+using Docket.ViewModels.Modals;
 using Microsoft.Extensions.DependencyInjection;
 using Volo.Abp.DependencyInjection;
-using DialogResult = AsyncNavigation.Core.DialogResult;
 
 namespace Docket.Framework;
 
-// Drop : DialogService and both attributes if IDialogService should keep using window dialogs.
-// If IDialogService should also open Alder modals, override ShowDialogAsync here as well.
-[Dependency(ReplaceServices = true)]
-[ExposeServices(typeof(IDialogService), IncludeSelf = true)]
-public class ModalService : DialogService, ISingletonDependency
+public sealed class ModalService : IModalService, ISingletonDependency
 {
     private readonly IServiceProvider _serviceProvider;
-    private readonly IPlatformService _platformService;
+    private readonly IModalPresenter _presenter;
+    private readonly Dictionary<ModalViewModel, OpenModal> _openModals = new();
+    private readonly Lock _sync = new();
 
-    public ModalService(IServiceProvider serviceProvider, IPlatformService platformService)
-        : base(serviceProvider, platformService)
+    public ModalService(IServiceProvider serviceProvider, IModalPresenter presenter)
     {
         _serviceProvider = serviceProvider;
-        _platformService = platformService;
+        _presenter = presenter;
     }
 
-    public async Task<ModalResult<TResult>> ShowAsync<
-        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.Interfaces)] TDialog,
-        TResult,
-        TParameter
-    >(
-        TParameter parameter,
-        DialogOptions? dialogOptions = null,
+    public Task<ModalResult<TResult>> ShowAsync<TDialog, TResult>(
+        DialogOptions? options = null,
         CancellationToken cancellationToken = default
     )
-        where TDialog : IView
-        where TParameter : notnull
-        where TResult : notnull
-    {
-        var dialogParameters = new DialogParameters
-        {
-            { GetTypedParameterKey<TDialog>(), parameter },
-        };
+        where TDialog : ModalViewModel<TResult> => ShowTypedAsync<TDialog, TResult>(null, options, cancellationToken);
 
-        var result = await ShowModalAsync<TDialog>(
-            dialogParameters,
-            dialogOptions,
+    public Task<ModalResult<TResult>> ShowAsync<TDialog, TResult, TParameter>(
+        TParameter parameter,
+        DialogOptions? options = null,
+        CancellationToken cancellationToken = default
+    )
+        where TDialog : ModalViewModel<TResult>, IModalParameter<TParameter>
+        where TParameter : notnull
+    {
+        ArgumentNullException.ThrowIfNull(parameter);
+        return ShowTypedAsync<TDialog, TResult>(
+            async (dialog, token) =>
+                await dialog.OnModalOpenedAsync(
+                    parameter,
+                    token
+                ),
+            options,
             cancellationToken
         );
+    }
 
-        if (result is { Status: DialogStatus.Cancelled or DialogStatus.Closed })
-        {
-            return ModalResult<TResult>.Dismissed;
-        }
+    public async Task ShowAsync<TDialog>(
+        DialogOptions? options = null,
+        CancellationToken cancellationToken = default
+    )
+        where TDialog : ModalViewModel =>
+        await ShowSessionAsync<TDialog>(null, options, cancellationToken);
 
-        if (
-            result.Parameters is not null
-            && result.Parameters.TryGetValue<TResult>(
-                GetModalResultKey<TDialog>(),
-                out var modalResult
-            )
-        )
-        {
-            return ModalResult<TResult>.Completed(modalResult);
-        }
+    public Task<bool> CloseAsync<TResult>(ModalViewModel<TResult> dialog, TResult result)
+    {
+        ArgumentNullException.ThrowIfNull(dialog);
+        return CompleteAsync(dialog, completed: true, result);
+    }
+
+    public Task<bool> CloseAsync(ModalViewModel dialog)
+    {
+        ArgumentNullException.ThrowIfNull(dialog);
+        return CompleteAsync(dialog, completed: true, null);
+    }
+
+    public Task<bool> DismissAsync(ModalViewModel dialog)
+    {
+        ArgumentNullException.ThrowIfNull(dialog);
+        return CompleteAsync(dialog, completed: false, null);
+    }
+
+    private async Task<ModalResult<TResult>> ShowTypedAsync<TDialog, TResult>(
+        Func<TDialog, CancellationToken, Task>? initialize,
+        DialogOptions? options,
+        CancellationToken cancellationToken
+    )
+        where TDialog : ModalViewModel<TResult>
+    {
+        var outcome = await ShowSessionAsync(initialize, options, cancellationToken);
+
+        if (outcome.IsCompleted && outcome.Value is TResult value)
+            return ModalResult<TResult>.Completed(value);
 
         return ModalResult<TResult>.Dismissed;
     }
 
-    public Task<IDialogResult> ShowModalAsync<
-        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.Interfaces)] TDialog
-    >(
-        IDialogParameters? parameters = null,
-        DialogOptions? dialogOptions = null,
-        CancellationToken cancellationToken = default
+    private async Task<ModalOutcome> ShowSessionAsync<TDialog>(
+        Func<TDialog, CancellationToken, Task>? initialize,
+        DialogOptions? options,
+        CancellationToken cancellationToken
     )
-        where TDialog : IView =>
-        ShowModalAsync(typeof(TDialog).GetViewId(), parameters, dialogOptions, cancellationToken);
-
-    public async Task<IDialogResult> ShowModalAsync(
-        ViewId viewId,
-        IDialogParameters? parameters = null,
-        DialogOptions? dialogOptions = null,
-        CancellationToken cancellationToken = default
-    )
+        where TDialog : ModalViewModel
     {
-        var (control, aware) = ResolveDialogView(viewId.Value);
+        cancellationToken.ThrowIfCancellationRequested();
 
-        var opened = false;
-        try
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            await aware.OnDialogOpenedAsync(parameters, cancellationToken);
-            opened = true;
-            cancellationToken.ThrowIfCancellationRequested();
-        }
-        catch (OperationCanceledException)
-        {
-            if (opened)
-            {
-                await NotifyClosedSafeAsync(aware, DialogResult.Cancelled);
-            }
-
-            return DialogResult.Cancelled;
-        }
-
-        return await ShowAlderModalAsync(control, aware, dialogOptions, cancellationToken);
-    }
-
-    private async Task<IDialogResult> ShowAlderModalAsync(
-        Control view,
-        IDialogAware dialogAware,
-        DialogOptions? dialogOptions = null,
-        CancellationToken cancellationToken = default
-    )
-    {
-        if (cancellationToken.IsCancellationRequested)
-        {
-            await NotifyClosedSafeAsync(dialogAware, DialogResult.Cancelled);
-            return DialogResult.Cancelled;
-        }
-
-        var closeState = new DialogCloseState();
-        var sync = new object();
-        var isClosing = false;
-        var modalExited = false;
-
-        dialogOptions ??= new DialogOptions
-        {
-            CanEscapeDismiss = false,
-            CanLightDismiss = true,
-            Backdrop = DialogBackdrop.Blur,
-            Buttons = DialogButtons.None,
-            ShowCloseButton = true,
-        };
-
-        void RequestModalClose()
-        {
-            _platformService.PostToUIThread(() =>
-            {
-                lock (sync)
-                {
-                    if (modalExited)
-                    {
-                        return;
-                    }
-                }
-
-                Dialog.Close(view);
-            });
-        }
-
-        async Task OnRequestClose(object? sender, DialogCloseEventArgs args)
-        {
-            lock (sync)
-            {
-                if (closeState.IsHandled || isClosing || modalExited)
-                {
-                    return;
-                }
-
-                isClosing = true;
-            }
-
-            try
-            {
-                await dialogAware.OnDialogClosingAsync(args.DialogResult, args.CancellationToken);
-                args.CancellationToken.ThrowIfCancellationRequested();
-
-                bool shouldClose;
-                lock (sync)
-                {
-                    if (modalExited)
-                    {
-                        return;
-                    }
-
-                    shouldClose = closeState.TrySetResult(args.DialogResult);
-                }
-
-                if (shouldClose)
-                {
-                    RequestModalClose();
-                }
-            }
-            catch (OperationCanceledException)
-            {
-                lock (sync)
-                {
-                    isClosing = false;
-                }
-            }
-            catch (Exception)
-            {
-                lock (sync)
-                {
-                    isClosing = false;
-                }
-
-                throw;
-            }
-        }
-
-        dialogAware.RequestCloseAsync += OnRequestClose;
-
-        try
-        {
-            await using var cancellationRegistration = cancellationToken.Register(() =>
-            {
-                bool shouldClose;
-                lock (sync)
-                {
-                    if (modalExited)
-                    {
-                        return;
-                    }
-
-                    shouldClose = closeState.TrySetCancelled();
-                }
-
-                if (shouldClose)
-                {
-                    RequestModalClose();
-                }
-            });
-
-            await Dialog.ShowModalAsync(view, dialogOptions);
-        }
-        finally
-        {
-            lock (sync)
-            {
-                modalExited = true;
-            }
-
-            dialogAware.RequestCloseAsync -= OnRequestClose;
-        }
-
-        bool needsExternalCloseNotification;
-        lock (sync)
-        {
-            needsExternalCloseNotification = !closeState.IsHandled && !isClosing;
-            if (needsExternalCloseNotification)
-            {
-                isClosing = true;
-            }
-        }
-
-        var externalResult = DialogResult.Cancelled; // Map Alder's return value here if it returns one
-        if (needsExternalCloseNotification)
-        {
-            try
-            {
-                await dialogAware.OnDialogClosingAsync(externalResult, CancellationToken.None);
-            }
-            catch (OperationCanceledException)
-            {
-                // Already dismissed; hook a pre-close callback on DialogOptions to veto external closes.
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"OnDialogClosingAsync failed: {ex}");
-            }
-        }
-
-        IDialogResult finalResult;
-        lock (sync)
-        {
-            closeState.TrySetResult(externalResult);
-            finalResult = closeState.GetResultOrDefault();
-        }
-
-        await NotifyClosedSafeAsync(dialogAware, finalResult);
-        return finalResult;
-    }
-
-    private (Control View, IDialogAware Aware) ResolveDialogView(string name)
-    {
-        var view = _serviceProvider.GetRequiredKeyedService<IView>(name);
-        if (view is not Control control)
+        if (
+            !ModalViewRegistry.TryGetViewId(typeof(TDialog), out var viewId)
+        )
         {
             throw new InvalidOperationException(
-                $"Dialog view '{name}' ({view.GetType().FullName}) must inherit from {nameof(Control)} to be hosted in an Alder modal."
+                $"No modal view is registered for dialog view model '{typeof(TDialog).FullName}'."
             );
         }
 
-        if (view.DataContext is IDialogAware aware)
-        {
-            return (control, aware);
-        }
+        var scope = _serviceProvider.CreateAsyncScope();
+        OpenModal? session = null;
 
-        aware = ResolveDialogViewModel(name);
-        view.DataContext = aware;
-
-        return (control, aware);
-    }
-
-    private IDialogAware ResolveDialogViewModel(string name) =>
-        _serviceProvider.GetRequiredKeyedService<IDialogAware>(name);
-
-    private static async Task NotifyClosedSafeAsync(
-        IDialogAware dialogAware,
-        IDialogResult dialogResult
-    )
-    {
         try
         {
-            await dialogAware.OnDialogClosedAsync(dialogResult, CancellationToken.None);
+            var view = scope.ServiceProvider.GetRequiredKeyedService<IView>(viewId.Value);
+            if (view is not Control control)
+            {
+                throw new InvalidOperationException(
+                    $"Modal view '{viewId.Value}' ({view.GetType().FullName}) must inherit from {nameof(Control)}."
+                );
+            }
+
+            if (view.DataContext is not TDialog dialog)
+            {
+                throw new InvalidOperationException(
+                    $"Modal view '{viewId.Value}' must have a DataContext of type '{typeof(TDialog).FullName}'."
+                );
+            }
+
+            dialog.ModalService = this;
+            session = new OpenModal(control, dialog);
+            lock (_sync)
+                _openModals[dialog] = session;
+
+            if (initialize is not null)
+            {
+                await initialize(dialog, cancellationToken);
+                cancellationToken.ThrowIfCancellationRequested();
+            }
+
+            if (!session.IsClosed)
+            {
+                var showTask = _presenter.ShowAsync(control, options ?? CreateDefaultOptions());
+                session.IsStarted = true;
+                if (session.IsCloseRequested)
+                    ClosePresenter(session);
+
+                using var registration = cancellationToken.Register(() => Cancel(session));
+                await showTask;
+            }
+
+            session.TryComplete(completed: false, value: null);
+            if (session.CancelledByToken)
+                throw new OperationCanceledException(cancellationToken);
+
+            return session.Outcome;
         }
-        catch (Exception ex)
+        finally
         {
-            System.Diagnostics.Debug.WriteLine($"OnDialogClosedAsync failed: {ex}");
+            if (session is not null)
+            {
+                lock (_sync)
+                    _openModals.Remove(session.Dialog);
+                session.Dialog.ModalService = null;
+            }
+
+            await scope.DisposeAsync();
         }
     }
 
-    public static string GetTypedParameterKey<TDialog>()
-        where TDialog : IView => $"{typeof(TDialog).GetViewId().Value}__Typed_Parameters";
-
-    public static string GetModalResultKey<TDialog>()
-        where TDialog : IView => $"{typeof(TDialog).GetViewId().Value}__ModalResult";
-
-    private sealed class DialogCloseState
+    private Task<bool> CompleteAsync(
+        ModalViewModel dialog,
+        bool completed,
+        object? value
+    )
     {
-        private IDialogResult? _result;
+        OpenModal? session;
+        lock (_sync)
+            _openModals.TryGetValue(dialog, out session);
 
-        public bool IsHandled => _result is not null;
+        if (session is null || !session.TryComplete(completed, value))
+            return Task.FromResult(false);
 
-        public bool TrySetResult(IDialogResult result)
+        RequestClose(session);
+        return Task.FromResult(true);
+    }
+
+    private void Cancel(OpenModal session)
+    {
+        if (session.TryComplete(completed: false, value: null, cancelled: true))
+            RequestClose(session);
+    }
+
+    private void RequestClose(OpenModal session)
+    {
+        if (!session.TryBeginClose())
+            return;
+
+        if (session.IsStarted)
+            ClosePresenter(session);
+    }
+
+    private void ClosePresenter(OpenModal session)
+    {
+        if (session.TryBeginPresenterClose())
+            _presenter.Close(session.View);
+    }
+
+    private static DialogOptions CreateDefaultOptions() =>
+        new()
         {
-            if (_result is not null)
-            {
-                return false;
-            }
+            Backdrop = DialogBackdrop.Blur,
+            Buttons = DialogButtons.None,
+            ShowCloseButton = true,
+            CanEscapeDismiss = true,
+            CanLightDismiss = true,
+        };
 
-            _result = result;
-            return true;
+    private readonly record struct ModalOutcome(bool IsCompleted, object? Value);
+
+    private sealed class OpenModal(Control view, ModalViewModel dialog)
+    {
+        private readonly Lock _gate = new();
+        private bool _closed;
+        private bool _closeRequested;
+        private bool _presenterCloseRequested;
+        private bool _started;
+        private bool _cancelledByToken;
+        private ModalOutcome? _outcome;
+
+        public Control View { get; } = view;
+
+        public ModalViewModel Dialog { get; } = dialog;
+
+        public bool IsClosed
+        {
+            get
+            {
+                lock (_gate)
+                    return _closed;
+            }
         }
 
-        public bool TrySetCancelled() => TrySetResult(DialogResult.Cancelled);
+        public bool IsCloseRequested
+        {
+            get
+            {
+                lock (_gate)
+                    return _closeRequested;
+            }
+        }
 
-        public IDialogResult GetResultOrDefault() =>
-            _result ?? new DialogResult(DialogButtonResult.None);
+        public bool CancelledByToken
+        {
+            get
+            {
+                lock (_gate)
+                    return _cancelledByToken;
+            }
+        }
+
+        public ModalOutcome Outcome
+        {
+            get
+            {
+                lock (_gate)
+                    return _outcome ?? new ModalOutcome(false, null);
+            }
+        }
+
+        public bool IsStarted
+        {
+            get
+            {
+                lock (_gate)
+                    return _started;
+            }
+            set
+            {
+                lock (_gate)
+                    _started = value;
+            }
+        }
+
+        public bool TryComplete(bool completed, object? value, bool cancelled = false)
+        {
+            lock (_gate)
+            {
+                if (_closed)
+                    return false;
+
+                _closed = true;
+                _cancelledByToken = cancelled;
+                _outcome = new ModalOutcome(completed, value);
+                return true;
+            }
+        }
+
+        public bool TryBeginClose()
+        {
+            lock (_gate)
+            {
+                if (_closeRequested)
+                    return false;
+
+                _closeRequested = true;
+                return true;
+            }
+        }
+
+        public bool TryBeginPresenterClose()
+        {
+            lock (_gate)
+            {
+                if (_presenterCloseRequested)
+                    return false;
+
+                _presenterCloseRequested = true;
+                return true;
+            }
+        }
     }
 }

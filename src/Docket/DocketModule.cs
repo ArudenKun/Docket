@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using AsyncNavigation.Abstractions;
 using AsyncNavigation.Core;
@@ -7,12 +7,13 @@ using Configuration.Writable;
 using Configuration.Writable.FormatProvider;
 using Docket.Core;
 using Docket.Core.IO;
+using Docket.Framework;
 using Docket.Navigation;
 using Docket.Navigation.Indicators;
 using Docket.Navigation.Regions;
 using Docket.Settings;
-using Docket.Tasks;
 using Docket.ViewModels;
+using Docket.ViewModels.Modals;
 using Docket.ViewModels.Pages;
 using Docket.Views;
 using Docket.VirtualFileSystem;
@@ -64,7 +65,6 @@ public partial class DocketModule : AbpModule
             options.FileSets.AddAsset<DocketModule>("/Assets");
         });
 
-        context.Services.AddSingleton<RootTaskRunner>();
         context.Services.AddSingleton(TimeProvider.System);
         context.Services.AddSingleton(MessageBus.Current);
 
@@ -94,7 +94,6 @@ public partial class DocketModule : AbpModule
     > AwareInterfaceMappings = new()
     {
         { typeof(INavigationAware), (sp, vmType) => sp.GetRequiredService(vmType) },
-        { typeof(IDialogAware), (sp, vmType) => sp.GetRequiredService(vmType) },
     };
 
     private static void RegisterViewHandler<TView, TViewModel>(IServiceCollection services)
@@ -110,7 +109,12 @@ public partial class DocketModule : AbpModule
             PageViewRegistry.Register(viewModelType, ViewId.From(viewId));
         }
 
-        services.AddKeyedTransient<IView>(viewId, (sp, _) =>
+        if (typeof(ModalViewModel).IsAssignableFrom(viewModelType))
+        {
+            ModalViewRegistry.Register(viewModelType, ViewId.From(viewId));
+        }
+
+        services.AddKeyedTransient(viewId, (sp, _) =>
         {
             var view = (IView)sp.GetRequiredService(viewType);
             view.DataContext = sp.GetRequiredService(viewModelType);
@@ -140,7 +144,10 @@ public partial class DocketModule : AbpModule
                 );
             }
 
-            if (!hasMapping)
+            if (
+                !hasMapping
+                && !typeof(ModalViewModel).IsAssignableFrom(viewModelType)
+            )
             {
                 throw new InvalidOperationException(
                     $"ViewModel type '{viewModelType.Name}' (for View '{viewType.Name}') must implement at least one of the following interfaces: {string.Join(", ", AwareInterfaceMappings.Keys.Select(t => t.Name))}"

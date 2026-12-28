@@ -17,7 +17,7 @@ public sealed class PocketBaseSchemaBuilderTests
         var lanes = Assert.Single(schemas, schema => schema.Name == "lanes");
         Assert.Equal(PocketBaseCollectionType.Base, lanes.Type);
         Assert.Equal(
-            ["title", "order", "color", "wip_limit"],
+            ["title", "user", "order", "color"],
             lanes.Fields.Select(field => field.Name)
         );
 
@@ -34,6 +34,12 @@ public sealed class PocketBaseSchemaBuilderTests
         Assert.Null(laneOrder.Min);
         Assert.Null(laneOrder.Max);
 
+        var laneUser = Assert.IsType<PocketBaseRelationFieldSchema>(
+            Assert.Single(lanes.Fields, field => field.Name == "user")
+        );
+        Assert.Equal("users", laneUser.TargetCollection);
+        Assert.True(laneUser.Required);
+
         var tasks = Assert.Single(schemas, schema => schema.Name == "tasks");
         Assert.Equal(
             [
@@ -43,7 +49,6 @@ public sealed class PocketBaseSchemaBuilderTests
                 "order",
                 "priority",
                 "tags",
-                "assignee",
                 "due_date",
                 "attachments",
             ],

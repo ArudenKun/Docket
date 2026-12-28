@@ -5,8 +5,7 @@ using AsyncNavigation;
 using Docket.Core.Kanban;
 using Docket.Framework;
 using Docket.Tasks;
-using Docket.ViewModels.Dialogs;
-using Docket.Views.Dialogs;
+using Docket.ViewModels.Modals;
 using Jeek.Avalonia.Localization;
 using Lucide.Avalonia;
 using ReactiveUI.SourceGenerators;
@@ -16,10 +15,12 @@ namespace Docket.ViewModels.Pages;
 public partial class KanbanPageViewModel : PageViewModel
 {
     private readonly IKanbanService _kanbanService;
+    private readonly IModalService _modalService;
 
-    public KanbanPageViewModel(IKanbanService kanbanService)
+    public KanbanPageViewModel(IKanbanService kanbanService, IModalService modalService)
     {
         _kanbanService = kanbanService;
+        _modalService = modalService;
     }
 
     public override string Name => LocaleKeys.Pages_Kanban_Name;
@@ -45,19 +46,22 @@ public partial class KanbanPageViewModel : PageViewModel
     [ReactiveCommand]
     private async Task AddLane()
     {
-        var dialog = new KanbanLaneDialogViewModel { LazyServiceProvider = LazyServiceProvider };
+        var result = await _modalService.ShowAsync<
+            KanbanLaneModalViewModel,
+            KanbanLaneModalDraft,
+            KanbanLaneModalInput
+        >(
+            new KanbanLaneModalInput(string.Empty, string.Empty),
+            LaneModalOptions(Localizer.Get(LocaleKeys.Pages_Kanban_LaneDialog_NewTitle))
+        );
 
-        if (
-            !await ShowLaneDialogAsync(
-                dialog,
-                Localizer.Get(LocaleKeys.Pages_Kanban_LaneDialog_NewTitle)
-            )
-        )
+        if (!result.IsCompleted || result.Value is not { } draft)
             return;
 
-        dialog.TryGetWipLimit(out var wipLimit);
-        var color = NullIfWhiteSpace(dialog.ColorText);
-        var request = new CreateLaneRequest(dialog.Title.Trim(), Color: color, WipLimit: wipLimit);
+        var request = new CreateLaneRequest(
+            draft.Title,
+            Color: NullIfWhiteSpace(draft.Color)
+        );
 
         await SetBusyAsync(
             async cancellationToken =>
@@ -126,27 +130,31 @@ public partial class KanbanPageViewModel : PageViewModel
 
     private async Task AddTaskAsync(KanbanLaneViewModel lane)
     {
-        var dialog = new KanbanTaskDialogViewModel
-        {
-            LazyServiceProvider = LazyServiceProvider,
-            Priority = TaskPriority.Medium,
-        };
+        var result = await _modalService.ShowAsync<
+            KanbanTaskModalViewModel,
+            KanbanTaskModalDraft,
+            KanbanTaskModalInput
+        >(
+            new KanbanTaskModalInput(
+                string.Empty,
+                string.Empty,
+                TaskPriority.Medium,
+                string.Empty,
+                null
+            ),
+            TaskModalOptions(Localizer.Get(LocaleKeys.Pages_Kanban_TaskDialog_NewTitle))
+        );
 
-        if (
-            !await ShowTaskDialogAsync(
-                dialog,
-                Localizer.Get(LocaleKeys.Pages_Kanban_TaskDialog_NewTitle)
-            )
-        )
+        if (!result.IsCompleted || result.Value is not { } draft)
             return;
 
         var request = new CreateTaskRequest(
-            dialog.Title.Trim(),
+            draft.Title,
             lane.Id,
-            Description: NullIfWhiteSpace(dialog.Description),
-            Priority: KanbanTaskViewModel.NormalizePriority(dialog.Priority),
-            Tags: dialog.ParsedTags,
-            DueDate: ToDueDate(dialog.DueDate)
+            Description: NullIfWhiteSpace(draft.Description),
+            Priority: KanbanTaskViewModel.NormalizePriority(draft.Priority),
+            Tags: draft.Tags,
+            DueDate: ToDueDate(draft.DueDate)
         );
 
         await SetBusyAsync(
@@ -161,31 +169,31 @@ public partial class KanbanPageViewModel : PageViewModel
 
     private async Task EditTaskAsync(KanbanTaskViewModel task)
     {
-        var dialog = new KanbanTaskDialogViewModel
-        {
-            LazyServiceProvider = LazyServiceProvider,
-            Title = task.Title,
-            Description = task.Description ?? string.Empty,
-            Priority = task.Priority,
-            TagsText = string.Join(", ", task.Tags),
-            DueDate = ToDateOnly(task.DueDate),
-        };
+        var result = await _modalService.ShowAsync<
+            KanbanTaskModalViewModel,
+            KanbanTaskModalDraft,
+            KanbanTaskModalInput
+        >(
+            new KanbanTaskModalInput(
+                task.Title,
+                task.Description ?? string.Empty,
+                task.Priority,
+                string.Join(", ", task.Tags),
+                ToDateOnly(task.DueDate)
+            ),
+            TaskModalOptions(Localizer.Get(LocaleKeys.Pages_Kanban_TaskDialog_EditTitle))
+        );
 
-        if (
-            !await ShowTaskDialogAsync(
-                dialog,
-                Localizer.Get(LocaleKeys.Pages_Kanban_TaskDialog_EditTitle)
-            )
-        )
+        if (!result.IsCompleted || result.Value is not { } draft)
             return;
 
         var request = new UpdateTaskRequest(
-            Title: dialog.Title.Trim(),
-            Description: dialog.Description.Trim(),
-            Priority: KanbanTaskViewModel.NormalizePriority(dialog.Priority),
-            Tags: dialog.ParsedTags,
-            DueDate: ToDueDate(dialog.DueDate),
-            ClearDueDate: dialog.DueDate is null
+            Title: draft.Title,
+            Description: draft.Description.Trim(),
+            Priority: KanbanTaskViewModel.NormalizePriority(draft.Priority),
+            Tags: draft.Tags,
+            DueDate: ToDueDate(draft.DueDate),
+            ClearDueDate: draft.DueDate is null
         );
 
         await SetBusyAsync(
@@ -224,29 +232,19 @@ public partial class KanbanPageViewModel : PageViewModel
 
     private async Task EditLaneAsync(KanbanLaneViewModel lane)
     {
-        var dialog = new KanbanLaneDialogViewModel
-        {
-            LazyServiceProvider = LazyServiceProvider,
-            Title = lane.Title,
-            ColorText = lane.Color ?? string.Empty,
-        };
+        var result = await _modalService.ShowAsync<
+            KanbanLaneModalViewModel,
+            KanbanLaneModalDraft,
+            KanbanLaneModalInput
+        >(
+            new KanbanLaneModalInput(lane.Title, lane.Color ?? string.Empty),
+            LaneModalOptions(Localizer.Get(LocaleKeys.Pages_Kanban_LaneDialog_EditTitle))
+        );
 
-        if (
-            !await ShowLaneDialogAsync(
-                dialog,
-                Localizer.Get(LocaleKeys.Pages_Kanban_LaneDialog_EditTitle)
-            )
-        )
+        if (!result.IsCompleted || result.Value is not { } draft)
             return;
 
-        dialog.TryGetWipLimit(out var wipLimit);
-        var color = dialog.ColorText.Trim();
-        var request = new UpdateLaneRequest(
-            Title: dialog.Title.Trim(),
-            Color: color,
-            WipLimit: wipLimit,
-            ClearWipLimit: wipLimit is null
-        );
+        var request = new UpdateLaneRequest(Title: draft.Title, Color: draft.Color);
 
         await SetBusyAsync(
             async cancellationToken =>
@@ -317,39 +315,27 @@ public partial class KanbanPageViewModel : PageViewModel
         );
     }
 
-    private async Task<bool> ShowTaskDialogAsync(KanbanTaskDialogViewModel dialog, string title)
-    {
-        var result = await Dialog.ShowModalAsync<KanbanTaskDialogView>(
-            dialog,
-            new DialogOptions
-            {
-                Title = title,
-                Size = DialogSize.Large,
-                Backdrop = DialogBackdrop.Blur,
-                Buttons = DialogButtons.None,
-                ShowCloseButton = true,
-                CanEscapeDismiss = true,
-            }
-        );
-        return result is DialogResult.OK;
-    }
+    private static DialogOptions TaskModalOptions(string title) =>
+        new()
+        {
+            Title = title,
+            Size = DialogSize.Large,
+            Backdrop = DialogBackdrop.Blur,
+            Buttons = DialogButtons.None,
+            ShowCloseButton = true,
+            CanEscapeDismiss = true,
+        };
 
-    private async Task<bool> ShowLaneDialogAsync(KanbanLaneDialogViewModel dialog, string title)
-    {
-        var result = await Dialog.ShowModalAsync<KanbanLaneDialogView>(
-            dialog,
-            new DialogOptions
-            {
-                Title = title,
-                Size = DialogSize.Medium,
-                Backdrop = DialogBackdrop.Blur,
-                Buttons = DialogButtons.None,
-                ShowCloseButton = true,
-                CanEscapeDismiss = true,
-            }
-        );
-        return result is DialogResult.OK;
-    }
+    private static DialogOptions LaneModalOptions(string title) =>
+        new()
+        {
+            Title = title,
+            Size = DialogSize.Medium,
+            Backdrop = DialogBackdrop.Blur,
+            Buttons = DialogButtons.None,
+            ShowCloseButton = true,
+            CanEscapeDismiss = true,
+        };
 
     private async Task LoadBoardCoreAsync(CancellationToken cancellationToken)
     {

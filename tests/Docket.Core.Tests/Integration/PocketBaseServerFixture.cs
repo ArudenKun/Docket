@@ -13,6 +13,8 @@ public sealed class PocketBaseServerFixture : IAsyncLifetime
 {
     private const string SuperuserEmail = "tests@example.com";
     private const string SuperuserPassword = "TestPass123!";
+    private const string UserEmail = "user@example.com";
+    private const string UserPassword = "TestPass123!";
 
     private readonly List<string> _logs = [];
     private readonly Lock _logsGate = new();
@@ -74,6 +76,22 @@ public sealed class PocketBaseServerFixture : IAsyncLifetime
             .AuthWithPasswordAsync(
                 SuperuserEmail,
                 SuperuserPassword,
+                cancellationToken: cancellationToken
+            )
+            .ConfigureAwait(false);
+        return client;
+    }
+
+    public async Task<PocketBaseClient> CreateUserClientAsync(
+        CancellationToken cancellationToken = default
+    )
+    {
+        var client = PocketBaseClient.Create(new PocketBaseOptions { BaseUrl = _baseUrl });
+        await client
+            .Collection("users")
+            .AuthWithPasswordAsync(
+                UserEmail,
+                UserPassword,
                 cancellationToken: cancellationToken
             )
             .ConfigureAwait(false);
@@ -214,6 +232,19 @@ public sealed class PocketBaseServerFixture : IAsyncLifetime
         var schemas = PocketBaseSchemaBuilder.DiscoverModels(typeof(PocketBaseModel).Assembly);
         var migrator = new PocketBaseSchemaMigrator(client);
         await migrator.MigrateAsync(schemas).ConfigureAwait(false);
+
+        await client
+            .Collection("users")
+            .CreateAsync(
+                new
+                {
+                    email = UserEmail,
+                    password = UserPassword,
+                    passwordConfirm = UserPassword,
+                    name = "Test User",
+                }
+            )
+            .ConfigureAwait(false);
     }
 
     private void CleanupProcess()

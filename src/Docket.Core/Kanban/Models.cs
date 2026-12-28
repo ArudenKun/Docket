@@ -68,10 +68,6 @@ public sealed class KanbanTask : PocketBaseModel
     [JsonConverter(typeof(PocketBaseStringListConverter))]
     public IReadOnlyList<string> Tags { get; init; } = [];
 
-    [PocketBaseText]
-    [JsonPropertyName("assignee")]
-    public string? AssigneeId { get; init; }
-
     [PocketBaseDate]
     [JsonPropertyName("due_date")]
     [JsonConverter(typeof(PocketBaseNullableDateTimeOffsetConverter))]
@@ -101,20 +97,9 @@ public sealed record KanbanTaskQuery(
     string? Expand = null
 );
 
-public sealed record CreateLaneRequest(
-    string Title,
-    int? Order = null,
-    string? Color = null,
-    int? WipLimit = null
-);
+public sealed record CreateLaneRequest(string Title, int? Order = null, string? Color = null);
 
-public sealed record UpdateLaneRequest(
-    string? Title = null,
-    int? Order = null,
-    string? Color = null,
-    int? WipLimit = null,
-    bool ClearWipLimit = false
-);
+public sealed record UpdateLaneRequest(string? Title = null, int? Order = null, string? Color = null);
 
 public sealed record CreateTaskRequest(
     string Title,

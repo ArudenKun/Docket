@@ -1,4 +1,4 @@
-﻿using Alder.Avalonia.Controls;
+using Alder.Avalonia.Controls;
 using AsyncNavigation;
 using AsyncNavigation.Core;
 using Avalonia.Controls;

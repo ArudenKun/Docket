@@ -1,15 +1,14 @@
-using Alder.Avalonia.Controls;
 using Docket.Core.Kanban;
 using Jeek.Avalonia.Localization;
 using ReactiveUI;
 using ReactiveUI.SourceGenerators;
 
-namespace Docket.ViewModels.Dialogs;
+namespace Docket.ViewModels.Modals;
 
-public partial class KanbanTaskDialogViewModel : DialogViewModel, IDialogContext
+public partial class KanbanTaskModalViewModel
+    : ModalViewModel<KanbanTaskModalDraft>,
+        IModalParameter<KanbanTaskModalInput>
 {
-    public event EventHandler<DialogResult>? RequestClose;
-
     public IReadOnlyList<string> Priorities { get; } =
     [
         TaskPriority.Low,
@@ -73,8 +72,24 @@ public partial class KanbanTaskDialogViewModel : DialogViewModel, IDialogContext
                 .Distinct(StringComparer.OrdinalIgnoreCase),
         ];
 
+    public Task OnModalOpenedAsync(
+        KanbanTaskModalInput parameter,
+        CancellationToken cancellationToken
+    )
+    {
+        ArgumentNullException.ThrowIfNull(parameter);
+
+        Title = parameter.Title;
+        Description = parameter.Description;
+        Priority = parameter.Priority;
+        TagsText = parameter.TagsText;
+        DueDate = parameter.DueDate;
+        TitleError = null;
+        return Task.CompletedTask;
+    }
+
     [ReactiveCommand]
-    private void Save()
+    private async Task Save()
     {
         TitleError = string.IsNullOrWhiteSpace(Title)
             ? Localizer.Get(LocaleKeys.Pages_Kanban_Validation_TitleRequired)
@@ -83,9 +98,17 @@ public partial class KanbanTaskDialogViewModel : DialogViewModel, IDialogContext
         if (HasTitleError)
             return;
 
-        RequestClose?.Invoke(this, DialogResult.OK);
+        await CloseAsync(
+            new KanbanTaskModalDraft(
+                Title.Trim(),
+                Description,
+                Priority,
+                ParsedTags,
+                DueDate
+            )
+        );
     }
 
     [ReactiveCommand]
-    private void Cancel() => RequestClose?.Invoke(this, DialogResult.Cancel);
+    private async Task Cancel() => await DismissAsync();
 }

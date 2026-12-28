@@ -35,7 +35,6 @@
       "Save": "Save",
       "Validation": {
         "TitleRequired": "Title is required.",
-        "WipLimitInvalid": "Enter a positive whole number or leave empty.",
         "ColorInvalid": "Enter a valid color (for example #2E88BD) or leave empty."
       },
       "Priorities": {
@@ -64,9 +63,7 @@
         "Title": "Title",
         "TitlePlaceholder": "Lane name",
         "Color": "Color",
-        "ColorPlaceholder": "#2E88BD",
-        "WipLimit": "WIP limit",
-        "WipLimitPlaceholder": "No limit"
+        "ColorPlaceholder": "#2E88BD"
       }
     }
   },

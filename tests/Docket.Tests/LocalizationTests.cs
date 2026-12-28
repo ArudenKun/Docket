@@ -7,7 +7,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Styling;
 using Configuration.Writable;
 using Docket.Settings;
-using Docket.ViewModels.Dialogs;
+using Docket.ViewModels.Modals;
 using Jeek.Avalonia.Localization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -59,7 +59,7 @@ public sealed class LocalizationTests
             new AppSettings { Language = "en" }
         );
         using var provider = CreateProvider(options);
-        var viewModel = new SettingsDialogViewModel(CreateThemeService(options))
+        var viewModel = new SettingsModalViewModel(CreateThemeService(options))
         {
             LazyServiceProvider = new TransientCachedServiceProvider(provider),
         };
@@ -101,7 +101,7 @@ public sealed class LocalizationTests
         using var provider = CreateProvider(options);
         var themeService = CreateThemeService(options);
         themeService.Initialize(Application.Current!);
-        var viewModel = new SettingsDialogViewModel(themeService)
+        var viewModel = new SettingsModalViewModel(themeService)
         {
             LazyServiceProvider = new TransientCachedServiceProvider(provider),
         };
@@ -139,7 +139,7 @@ public sealed class LocalizationTests
         using var provider = CreateProvider(options);
         var themeService = CreateThemeService(options);
         themeService.Initialize(Application.Current!);
-        var viewModel = new SettingsDialogViewModel(themeService)
+        var viewModel = new SettingsModalViewModel(themeService)
         {
             LazyServiceProvider = new TransientCachedServiceProvider(provider),
         };
@@ -173,7 +173,7 @@ public sealed class LocalizationTests
             new AppSettings { Language = "en" }
         );
         using var provider = CreateProvider(options);
-        var viewModel = new SettingsDialogViewModel(CreateThemeService(options))
+        var viewModel = new SettingsModalViewModel(CreateThemeService(options))
         {
             LazyServiceProvider = new TransientCachedServiceProvider(provider),
         };

@@ -590,16 +590,18 @@ public sealed class TestViewModel : ViewModel
         string busyText = "",
         BusyMode mode = BusyMode.CancelPrevious,
         bool showException = true,
+        bool shouldCatch = true,
         CancellationToken cancellationToken = default
-    ) => TrySetBusyAsync(operation, busyText, mode, showException, cancellationToken);
+    ) => TrySetBusyAsync(operation, busyText, mode, showException, shouldCatch, cancellationToken);
 
     public Task RunBusyAsync(
         Func<CancellationToken, Task> operation,
         string busyText = "",
         BusyMode mode = BusyMode.CancelPrevious,
         bool showException = true,
+        bool shouldCatch = true,
         CancellationToken cancellationToken = default
-    ) => SetBusyAsync(operation, busyText, mode, showException, cancellationToken);
+    ) => SetBusyAsync(operation, busyText, mode, showException, shouldCatch, cancellationToken);
 
     public void CancelBusyForTest() => CancelBusy();
 

@@ -9,9 +9,10 @@ using Docket.Framework;
 using Docket.Navigation;
 using Docket.Navigation.Regions;
 using Docket.Settings;
+using Docket.ViewModels.Modals;
 using Docket.ViewModels.Pages;
-using Docket.Views.Dialogs;
 using Jeek.Avalonia.Localization;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using ReactiveUI;
 using ReactiveUI.Primitives;
@@ -169,7 +170,8 @@ public partial class MainViewModel : NavigationViewModel
 
     private async Task OpenSettingsAsync()
     {
-        await Dialog.ShowViewAsync<SettingsDialogView>(
+        var modalService = LazyServiceProvider.GetRequiredService<IModalService>();
+        await modalService.ShowAsync<SettingsModalViewModel>(
             new DialogOptions
             {
                 Size = DialogSize.Cover,

@@ -84,7 +84,6 @@ internal sealed class KanbanService : IKanbanService, ISingletonDependency
             ["title"] = request.Title.Trim(),
             ["order"] = order,
             ["color"] = request.Color,
-            ["wip_limit"] = request.WipLimit,
             ["user"] = _pocketBaseClient.AuthStore.Record?.Id,
         };
 
@@ -112,11 +111,6 @@ internal sealed class KanbanService : IKanbanService, ISingletonDependency
             body["order"] = request.Order.Value;
         if (request.Color is not null)
             body["color"] = request.Color;
-
-        if (request.ClearWipLimit)
-            body["wip_limit"] = null;
-        else if (request.WipLimit.HasValue)
-            body["wip_limit"] = request.WipLimit.Value;
 
         if (body.Count == 0)
             return await GetLaneAsync(laneId, cancellationToken).ConfigureAwait(false);

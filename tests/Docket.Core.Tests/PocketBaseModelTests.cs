@@ -84,9 +84,9 @@ public class PocketBaseModelTests
     }
 
     [Fact]
-    public void KanbanLane_maps_fields_and_treats_zero_wip_limit_as_unset()
+    public void KanbanLane_maps_fields()
     {
-        var limitedRecord = CreateRecord(
+        var record = CreateRecord(
             """
             {
               "id": "lane_1",
@@ -95,35 +95,32 @@ public class PocketBaseModelTests
               "title": "Todo",
               "order": 2,
               "color": "#112233",
-              "wip_limit": 5,
               "created": "2026-01-02 03:04:05.000Z",
               "updated": "2026-01-03 04:05:06.000Z"
             }
             """
         );
 
-        var limited = limitedRecord.ToModel<KanbanLane>();
+        var lane = record.ToModel<KanbanLane>();
 
-        Assert.Same(limitedRecord, limited.Record);
-        Assert.Equal("Todo", limited.Title);
-        Assert.Equal(2, limited.Order);
-        Assert.Equal("#112233", limited.Color);
-        Assert.Equal(5, limited.WipLimit);
+        Assert.Same(record, lane.Record);
+        Assert.Equal("Todo", lane.Title);
+        Assert.Equal(2, lane.Order);
+        Assert.Equal("#112233", lane.Color);
 
-        var unlimited = CreateRecord(
+        var minimal = CreateRecord(
                 """
                 {
                   "id": "lane_2",
                   "collectionName": "lanes",
-                  "title": "Done",
-                  "wip_limit": 0
+                  "title": "Done"
                 }
                 """
             )
             .ToModel<KanbanLane>();
 
-        Assert.Null(unlimited.WipLimit);
-        Assert.Equal("Done", unlimited.Title);
+        Assert.Equal("Done", minimal.Title);
+        Assert.Null(minimal.Color);
     }
 
     [Fact]
@@ -141,7 +138,6 @@ public class PocketBaseModelTests
               "order": 3,
               "priority": "high",
               "tags": ["bug", "ui"],
-              "assignee": "user_1",
               "due_date": "2026-04-05 06:07:08.500Z",
               "attachments": ["a.png"],
               "created": "2026-01-02 03:04:05.000Z",
@@ -159,7 +155,6 @@ public class PocketBaseModelTests
         Assert.Equal(3, task.Order);
         Assert.Equal(TaskPriority.High, task.Priority);
         Assert.Equal(["bug", "ui"], task.Tags);
-        Assert.Equal("user_1", task.AssigneeId);
         Assert.Equal(new DateTimeOffset(2026, 4, 5, 6, 7, 8, 500, TimeSpan.Zero), task.DueDate);
         Assert.Equal(["a.png"], task.Attachments);
 
